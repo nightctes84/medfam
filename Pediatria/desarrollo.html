@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control Pediátrico — Desarrollo y Reflejos</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --border: #d7dfe7;
+      --text: #1c2733;
+      --muted: #5a6b7b;
+      --accent: #0f5c8f;
+      --accent-dark: #0b4770;
+      --accent-soft: #e8f2f9;
+      --ok-bg: #e7f6ec;
+      --ok-bd: #9fd3b0;
+      --ok-tx: #175c31;
+      --ok-bar: #2e854e;
+      --warn-bg: #fff5df;
+      --warn-bd: #ebd088;
+      --warn-tx: #7a5200;
+      --warn-bar: #c78d00;
+      --bad-bg: #fdeaea;
+      --bad-bd: #e7a8a4;
+      --bad-tx: #8c1d18;
+      --bad-bar: #c4312b;
+      --info-bg: #f0f5f9;
+      --info-bd: #b9d1e3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.42;
+    }
+    header {
+      background: var(--accent);
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    header small { opacity: 0.92; font-size: 12px; display: block; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-header {
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.65);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-header:hover { background: rgba(255,255,255,0.24); }
+    .btn-header.active { background: #fff; color: var(--accent); border-color: #fff; }
+    main {
+      max-width: 1120px;
+      margin: 14px auto;
+      padding: 0 14px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .hidden { display: none !important; }
+
+    .notice {
+      background: var(--info-bg);
+      border: 1px solid var(--info-bd);
+      border-left: 5px solid var(--accent);
+      border-radius: 6px;
+      padding: 11px 14px;
+      font-size: 12.6px;
+      color: #163a53;
+    }
+    .notice strong.title {
+      display: block;
+      font-size: 12.5px;
+      color: var(--accent-dark);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+    .notice ul { margin: 4px 0 0; padding-left: 18px; }
+    .notice li { margin-bottom: 2px; }
+
+    /* Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+    }
+    @media (max-width: 720px) {
+      .stepper { grid-template-columns: repeat(2, 1fr); }
+    }
+    .step-pill {
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 7px 8px;
+      font-size: 12px;
+      background: #f5f7fa;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      text-align: left;
+    }
+    .step-pill .n {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #d7dfe7;
+      color: #495a6a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+    .step-pill.locked { opacity: 0.55; cursor: not-allowed; }
+    .step-pill.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .step-pill.active .n { background: var(--accent); color: #fff; }
+    .step-pill.ok { border-color: var(--ok-bd); background: var(--ok-bg); color: var(--ok-tx); }
+    .step-pill.ok .n { background: var(--ok-bar); color: #fff; }
+    .step-pill.warn { border-color: var(--warn-bd); background: var(--warn-bg); color: var(--warn-tx); }
+    .step-pill.warn .n { background: var(--warn-bar); color: #fff; }
+    .step-pill.bad { border-color: var(--bad-bd); background: var(--bad-bg); color: var(--bad-tx); }
+    .step-pill.bad .n { background: var(--bad-bar); color: #fff; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 15px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 7px;
+      margin-bottom: 12px;
+    }
+    .card-head h2 {
+      margin: 0;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--accent);
+    }
+    .step-tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: #eef2f6;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .step-tag.ok { background: var(--ok-bg); color: var(--ok-tx); }
+    .step-tag.warn { background: var(--warn-bg); color: var(--warn-tx); }
+    .step-tag.bad { background: var(--bad-bg); color: var(--bad-tx); }
+    h3 {
+      margin: 12px 0 6px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 12px;
+      color: var(--muted);
+      gap: 3px;
+    }
+    input, select {
+      font: inherit;
+      font-size: 13px;
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      background: #fff;
+    }
+    .inline-check {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.6px;
+      color: var(--text);
+    }
+    .prem-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+    .prem-row input[type="number"] { width: 100px; padding: 4px 7px; }
+    .red-quick {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: #fff9f9;
+      border: 1px solid #ecc9c7;
+      border-radius: 4px;
+    }
+    .checks {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 7px;
+      margin-top: 6px;
+    }
+    .check-item {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.8px;
+      color: var(--text);
+      padding: 5px 8px;
+      border: 1px solid #e6ecf1;
+      border-radius: 4px;
+      background: #fafcfd;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button {
+      font: inherit;
+      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: 5px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    button:hover { background: var(--accent-dark); }
+    button.btn-primary { padding: 9px 20px; font-weight: 600; }
+    button.secondary { background: #fff; color: var(--accent); }
+    button.secondary:hover { background: var(--accent-soft); }
+    button.mini { padding: 5px 10px; font-size: 12px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 7px 10px;
+      background: #f5f8fb;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 12.5px;
+    }
+    .toolbar-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* Dominios de hitos */
+    .domain-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 10px;
+    }
+    .domain-box {
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent);
+      border-radius: 5px;
+      padding: 10px 11px;
+      background: #fcfdff;
+    }
+    .domain-box h4 {
+      margin: 0 0 8px;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--accent-dark);
+    }
+    .ms-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid #edf1f5;
+      font-size: 12.8px;
+    }
+    .ms-row:last-child { border-bottom: none; }
+    .ms-row select {
+      width: 105px;
+      flex-shrink: 0;
+      padding: 4px 6px;
+      font-size: 12px;
+    }
+    .ms-row select.val-si { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok-tx); font-weight: 600; }
+    .ms-row select.val-duda { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn-tx); font-weight: 600; }
+    .ms-row select.val-no { background: var(--bad-bg); border-color: var(--bad-bd); color: var(--bad-tx); font-weight: 600; }
+
+    details.preview {
+      margin-top: 10px;
+      padding: 8px 11px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 12.5px;
+    }
+    details.preview summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+    details.preview ul { margin: 6px 0 0; padding-left: 18px; }
+
+    /* Tablas */
+    .table-wrap { overflow-x: auto; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.4px; background: #fff; }
+    th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #eef4f8; font-weight: 600; }
+    td select { padding: 4px 6px; font-size: 12px; min-width: 118px; }
+    .ref-cue { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+    tr.ref-bad td { background: #fff6f6; }
+    tr.ref-warn td { background: #fffcf0; }
+
+    .chip {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .chip.ok { background: var(--ok-bg); color: var(--ok-tx); border: 1px solid var(--ok-bd); }
+    .chip.warn { background: var(--warn-bg); color: var(--warn-tx); border: 1px solid var(--warn-bd); }
+    .chip.bad { background: var(--bad-bg); color: var(--bad-tx); border: 1px solid var(--bad-bd); }
+    .chip.neutral { background: #eef2f6; color: var(--muted); border: 1px solid var(--border); }
+    .chip.info { background: var(--accent-soft); color: var(--accent-dark); border: 1px solid var(--info-bd); }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .metric {
+      background: var(--accent-soft);
+      border: 1px solid #cce0ef;
+      border-radius: 4px;
+      padding: 8px 10px;
+    }
+    .metric.ok { background: var(--ok-bg); border-color: var(--ok-bd); }
+    .metric.warn { background: var(--warn-bg); border-color: var(--warn-bd); }
+    .metric.bad { background: var(--bad-bg); border-color: var(--bad-bd); }
+    .metric .k { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .metric .v { font-size: 15.5px; font-weight: 700; margin-top: 2px; }
+    .metric .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .alerts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .alert {
+      padding: 8px 11px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      border-left: 4px solid transparent;
+    }
+    .alert.ok { background: var(--ok-bg); color: var(--ok-tx); border-color: var(--ok-bar); }
+    .alert.warn { background: var(--warn-bg); color: var(--warn-tx); border-color: var(--warn-bar); }
+    .alert.bad { background: var(--bad-bg); color: var(--bad-tx); border-color: var(--bad-bar); }
+    .alert.info { background: var(--accent-soft); color: #0e466c; border-color: var(--accent); }
+    .hint { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+
+    .verdict-box {
+      padding: 14px 16px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      border-left: 6px solid var(--accent);
+      background: #f8fafc;
+    }
+    .verdict-box.ok { background: var(--ok-bg); border-color: var(--ok-bd); border-left-color: var(--ok-bar); color: var(--ok-tx); }
+    .verdict-box.warn { background: var(--warn-bg); border-color: var(--warn-bd); border-left-color: var(--warn-bar); color: var(--warn-tx); }
+    .verdict-box.bad { background: var(--bad-bg); border-color: var(--bad-bd); border-left-color: var(--bad-bar); color: var(--bad-tx); }
+    .verdict-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; opacity: 0.85; }
+    .verdict-title { font-size: 18px; font-weight: 700; margin: 3px 0 5px; }
+    .verdict-sub { font-size: 13px; margin: 0; }
+    .reasons-list { margin: 8px 0 0; padding-left: 19px; font-size: 13px; }
+    .reasons-list li { margin-bottom: 4px; }
+
+    .study-group {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 4px;
+      padding: 9px 11px;
+      margin-top: 8px;
+      background: #fbfcfd;
+    }
+    .study-group.bad { border-left-color: var(--bad-bar); background: #fff9f9; }
+    .study-group.warn { border-left-color: var(--warn-bar); background: #fffdf5; }
+    .study-group h4 { margin: 0 0 5px; font-size: 13px; color: var(--text); }
+    .study-group ul { margin: 0; padding-left: 18px; font-size: 12.5px; }
+    .study-group li { margin-bottom: 3px; }
+
+    .sources-list { margin: 0; padding-left: 18px; font-size: 12.3px; color: var(--text); }
+    .sources-list li { margin-bottom: 5px; }
+    .src-badge { font-size: 11px; color: var(--muted); font-style: italic; }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; }
+      .card, .notice { break-inside: avoid; border-color: #ccc; }
+      .hidden { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Control Pediátrico — Desarrollo Infantil y Reflejos</h1>
+    <small>Vigilancia guiada paso a paso · 0 a 5 años (pautas CDC/AAP 2022) + reflejos filtrados por edad cronológica</small>
+  </div>
+  <div class="header-actions no-print">
+    <button type="button" id="btnToggleAll" class="btn-header">Mostrar todas las herramientas</button>
+    <button type="button" id="btnResetAll" class="btn-header">Limpiar todo</button>
+  </div>
+</header>
+
+<main>
+  <!-- OBSERVACIÓN CLÍNICA SUPERIOR -->
+  <section class="notice" role="note">
+    <strong class="title">Criterios de uso en consultorio — Vigilancia del desarrollo</strong>
+    <ul>
+      <li><strong>Edad corregida vs. cronológica:</strong> en prematuros (<strong>&lt; 37 sem</strong>) los <em>hitos del desarrollo</em> usan edad corregida hasta los <strong>24 meses cronológicos</strong> (criterio AAP/SAP); los <em>reflejos</em> se filtran estrictamente por <strong>edad cronológica calculada</strong>.</li>
+      <li><strong>Base de hitos (CDC / AAP 2022):</strong> edades en las que aproximadamente <strong>≥ 75 %</strong> de los niños sanos ya logran cada hito, orientando a evaluar/pesquisar ante fallos en lugar de esperar pasivamente.</li>
+      <li><strong>Alcance:</strong> herramienta de <em>vigilancia clínica</em>; no reemplaza pesquisas formales estandarizadas como <strong>PRUNAPE</strong> o <strong>IODI</strong> (Argentina), ni escalas diagnósticas.</li>
+      <li><strong>Regresión = alarma prioritaria:</strong> la pérdida de cualquier habilidad previamente adquirida amerita evaluación sin demora.</li>
+    </ul>
+  </section>
+
+  <!-- BARRA DE PROGRESO -->
+  <nav class="stepper no-print" id="stepper">
+    <button type="button" class="step-pill active" data-target="step1"><span class="n">1</span>Edad y alertas</button>
+    <button type="button" class="step-pill locked" data-target="step2"><span class="n">2</span>Hitos por edad</button>
+    <button type="button" class="step-pill locked" data-target="step3"><span class="n">3</span>Reflejos</button>
+    <button type="button" class="step-pill locked" data-target="step4"><span class="n">4</span>Riesgo y pesquisa</button>
+    <button type="button" class="step-pill locked" data-target="step5"><span class="n">5</span>Dictamen final</button>
+  </nav>
+
+  <!-- PASO 1: EDAD Y ALERTAS INMEDIATAS -->
+  <section id="step1" class="card">
+    <div class="card-head">
+      <h2>Paso 1 — Edad del Paciente y Banderas Rojas Inmediatas</h2>
+      <span id="tag1" class="step-tag">Inicio</span>
+    </div>
+    <div class="grid">
+      <label>Sexo biológico
+        <select id="sex">
+          <option value="M">Masculino</option>
+          <option value="F">Femenino</option>
+        </select>
+      </label>
+      <label>Fecha de nacimiento *
+        <input id="dob" type="date" />
+      </label>
+      <label>Fecha de consulta *
+        <input id="visitDate" type="date" />
+      </label>
+    </div>
+
+    <div class="prem-row">
+      <label class="inline-check">
+        <input type="checkbox" id="isPremature" />
+        ¿Prematurez (&lt; 37 sem)?
+      </label>
+      <div id="gaWrap" class="hidden" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);">
+        <span>Edad gestacional (sem):</span>
+        <input id="gaWeeks" type="number" step="0.5" min="23" max="36.9" placeholder="Ej. 32" />
+        <span>(corrige edad en hitos &lt; 24 m cronológicos)</span>
+      </div>
+    </div>
+
+    <div class="red-quick">
+      <label class="inline-check">
+        <input type="checkbox" id="chkRegresion" />
+        <strong>Regresión</strong> (pérdida de habilidades ya adquiridas)
+      </label>
+      <label class="inline-check">
+        <input type="checkbox" id="chkAsimetria" />
+        <strong>Asimetría motora / hipotonía o hipertonía marcada</strong>
+      </label>
+    </div>
+
+    <div class="btn-row no-print">
+      <button type="button" id="btnEval1" class="btn-primary">Calcular edad y cargar hitos</button>
+      <button type="button" id="btnCalcAllTop" class="secondary hidden">Actualizar dictamen completo</button>
+    </div>
+    <div id="step1Msg"></div>
+    <div id="step1Out" class="hidden"></div>
+  </section>
+
+  <!-- PASO 2: HITOS DEL DESARROLLO -->
+  <section id="step2" class="card hidden">
+    <div class="card-head">
+      <h2>Paso 2 — Hitos del Desarrollo según Edad Alcanzada</h2>
+      <span id="tag2" class="step-tag">Pendiente</span>
+    </div>
+    <div class="toolbar">
+      <div id="step2Meta">Ingresá la fecha de nacimiento en el Paso 1 o elegí una etapa para consulta.</div>
+      <div class="toolbar-right no-print">
+        <label id="manualBracketWrap" class="hidden" style="flex-direction:row;align-items:center;gap:5px;">
+          <span>Etapa:</span>
+          <select id="manualBracket" style="padding:4px 6px;font-size:12px;"></select>
+        </label>
+        <button type="button" id="btnAllMilestonesYes" class="secondary mini">Marcar todos «Sí»</button>
+      </div>
+    </div>
+    <div id="milestonesContainer" class="domain-grid"></div>
+    <div id="nextStagePreview"></div>
+    <div class="src-badge" style="margin-top:8px;">Fuente de hitos: CDC / AAP «Learn the Signs. Act Early.» (Zubler et al., <em>Pediatrics</em> 2022) y guía clínica SAP / Ministerio de Salud de la Nación (0–1 m).</div>
+    <div class="btn-row no-print">
+      <button type="button" id="btnEval2" class="btn-primary">Evaluar hitos y continuar a Reflejos</button>
+    </div>
+    <div id="step2Out" class="hidden"></div>
+  </section>
+
+  <!-- PASO 3: REFLEJOS ARCAICOS Y POSTURALES -->
+  <section id="step3" class="card hidden">
+    <div class="card-head">
+      <h2>Paso 3 — Reflejos según Edad Cronológica Calculada</h2>
+      <span id="tag3" class="step-tag">Pendiente</span>
+    </div>
+    <div class="toolbar">
+      <div id="step3Meta">Calculá la edad en el Paso 1 para mostrar solo los reflejos de esa edad cronológica.</div>
+      <div class="toolbar-right no-print">
+        <label class="inline-check" style="font-size:12px;">
+          <input type="checkbox" id="chkShowAllRef" />
+          Incluir ausentes / futuros (13)
+        </label>
+        <button type="button" id="btnAllReflexOk" class="secondary mini">Marcar visibles «Acorde»</button>
+      </div>
+    </div>
+    <div id="reflexContainer" class="table-wrap"></div>
+    <div class="src-badge" style="margin-top:8px;">Fuente de reflejos: Zafeiriou DI (<em>Pediatr Neurol</em> 2004;31:1–8), Nelson Textbook of Pediatrics y guías clínicas SAP. Los rangos de integración varían levemente según autor.</div>
+    <div class="btn-row no-print">
+      <button type="button" id="btnEval3" class="btn-primary">Evaluar reflejos y continuar</button>
+    </div>
+    <div id="step3Out" class="hidden"></div>
+  </section>
+
+  <!-- PASO 4: FACTORES DE RIESGO, TEA, AUDICIÓN Y PESQUISA -->
+  <section id="step4" class="card hidden">
+    <div class="card-head">
+      <h2>Paso 4 — Factores de Riesgo, Signos de Alarma y Pesquisa</h2>
+      <span id="tag4" class="step-tag">Pendiente</span>
+    </div>
+    <div id="mchatBox" class="hidden"></div>
+    <h3>Factores de riesgo y alertas clínicas adicionales</h3>
+    <div class="checks" id="riskChecks">
+      <label class="check-item"><input type="checkbox" value="Antec. perinatal de riesgo (asfixia, UCIN, bajo peso, sepsis, hiperbilirrubinemia)" /> Riesgo perinatal / UCIN / bajo peso / ictericia grave</label>
+      <label class="check-item"><input type="checkbox" value="Sospecha de hipoacusia u OEA alteradas / ausentes" /> Sospecha de hipoacusia u OEA alteradas / no hechas</label>
+      <label class="check-item"><input type="checkbox" value="Duda visual (no fija/sigue, estrabismo persistente, leucocoria)" /> Alteración visual / estrabismo persistente / reflejo rojo anormal</label>
+      <label class="check-item"><input type="checkbox" value="Signos de alarma TEA (poco contacto visual, no responde al nombre, no señala)" /> Alarmas socio-comunicativas (posible TEA)</label>
+      <label class="check-item"><input type="checkbox" value="Macrocefalia, microcefalia o estancamiento del perímetro cefálico" /> Alteración del perímetro cefálico (PC)</label>
+      <label class="check-item"><input type="checkbox" value="Riesgo psicosocial / baja estimulación / pantallas excesivas" /> Vulnerabilidad psicosocial / pantallas excesivas</label>
+      <label class="check-item"><input type="checkbox" value="Antec. familiar de trastorno del desarrollo, TEA o hipoacusia" /> AF de trastorno del neurodesarrollo / TEA / hipoacusia</label>
+      <label class="check-item"><input type="checkbox" value="Dificultades escolares / lectura / atención (>5 años)" /> Dificultades escolares o atencionales (&gt; 5 años)</label>
+    </div>
+
+    <h3>Pesquisas y controles ya realizados (registro rápido opcional)</h3>
+    <div class="checks" id="screeningDone">
+      <label class="check-item"><input type="checkbox" value="OEA neonatales normales" /> OEA neonatales (normales)</label>
+      <label class="check-item"><input type="checkbox" value="Reflejo rojo ocular normal" /> Reflejo rojo / control oftalmológico</label>
+      <label class="check-item"><input type="checkbox" value="PRUNAPE realizado" /> PRUNAPE (0–5 años)</label>
+      <label class="check-item"><input type="checkbox" value="IODI realizado" /> IODI (Ministerio de Salud)</label>
+      <label class="check-item"><input type="checkbox" value="M-CHAT-R/F realizado" /> M-CHAT-R/F (16–30 meses)</label>
+      <label class="check-item"><input type="checkbox" value="Control auditivo / fonoaudiológico" /> Evaluación audiológica / fono</label>
+    </div>
+
+    <div class="btn-row no-print">
+      <button type="button" id="btnEval4" class="btn-primary">Ver dictamen final y conducta sugerida</button>
+    </div>
+  </section>
+
+  <!-- PASO 5: DICTAMEN FINAL -->
+  <section id="step5" class="card hidden">
+    <div class="card-head">
+      <h2>Paso 5 — Dictamen Final y Conducta Orientativa</h2>
+      <span id="tag5" class="step-tag">Resultado</span>
+    </div>
+    <div id="verdictOut"></div>
+    <h3>Resumen por área y reflejos</h3>
+    <div id="domainTableWrap" class="table-wrap"></div>
+    <h3>Estudios, pesquisas formales e interconsultas sugeridas</h3>
+    <div id="studiesOut"></div>
+    <div class="btn-row no-print">
+      <button type="button" class="secondary" onclick="window.print()">Imprimir ficha</button>
+      <button type="button" id="btnShowAllFromResult" class="secondary">Revisar todos los pasos abiertos</button>
+    </div>
+  </section>
+
+  <!-- FUENTES DE INFORMACIÓN (SIEMPRE VISIBLE) -->
+  <section id="sourcesCard" class="card">
+    <div class="card-head">
+      <h2>Fuentes de la Información</h2>
+      <span class="step-tag">Bibliografía</span>
+    </div>
+    <ul class="sources-list">
+      <li><strong>Zubler JM, Wiggins LD, Macias MM, et al.</strong> <em>Evidence-Informed Milestones for Developmental Surveillance Tools.</em> Pediatrics. 2022;149(3):e2021052138. (Revisión basada en evidencia de los hitos CDC/AAP «Learn the Signs. Act Early.» ubicados en ≥ 75 % de logro; 2 meses a 5 años).</li>
+      <li><strong>Lipkin PH, Macias MM; Council on Children With Disabilities, Section on Developmental and Behavioral Pediatrics (AAP).</strong> <em>Promoting Optimal Development: Identifying Infants and Young Children With Developmental Disorders Through Developmental Surveillance and Screening.</em> Pediatrics. 2020;145(1):e20193449. (Vigilancia continua, edades recomendadas de tamizaje formal y cribado de TEA a los 18 y 24 m).</li>
+      <li><strong>Zafeiriou DI.</strong> <em>Primitive reflexes and postural reactions in the neurodevelopmental examination.</em> Pediatric Neurology. 2004;31(1):1–8. (Ventanas de aparición, integración/desaparición y valor clínico de reflejos arcaicos y posturales).</li>
+      <li><strong>Kliegman RM, St. Geme JW, Blum NJ, et al.</strong> <em>Nelson Textbook of Pediatrics.</em> 21.ª ed. Elsevier, 2020. (Sección de crecimiento, desarrollo y examen neurológico neonatal/pediátrico).</li>
+      <li><strong>Lejarraga H, Kelmansky D, Pascucci MC, Salamanco G.</strong> <em>Prueba Nacional de Pesquisa (PRUNAPE)</em> — Fundación Hospital de Pediatría Prof. Dr. Juan P. Garrahan / Sociedad Argentina de Pediatría (SAP); y <strong>Lejarraga H.</strong> <em>Desarrollo del niño en contexto.</em> Paidós, 2004.</li>
+      <li><strong>Ministerio de Salud de la Nación (Argentina) — Dirección Nacional de Maternidad, Infancia y Adolescencia.</strong> <em>Instrumento de Observación del Desarrollo Infantil (IODI)</em> y lineamientos de control de salud infantil.</li>
+      <li><strong>Robins DL, Casagrande K, Barton M, et al.</strong> <em>Validation of the Modified Checklist for Autism in Toddlers, Revised With Follow-Up (M-CHAT-R/F).</em> Pediatrics. 2014;133(1):37–45. (Tamizaje de TEA entre 16 y 30 meses).</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // Hitos por etapa cumplida (2–60 m: CDC/AAP 2022 >=75%; 0 m: RN/1.º mes Nelson/SAP/MSAL)
+  const MILESTONES = [
+    {
+      key: 0, label: '0–1 mes (RN / 1.º mes)',
+      domains: {
+        social: ['Mira el rostro humano a ~20–30 cm', 'Se calma brevemente al alzarlo o escuchar la voz'],
+        lang: ['Se sobresalta o reacciona ante ruidos fuertes', 'Llanto vigoroso diferenciado'],
+        cog: ['Breves períodos de alerta tranquila', 'Sigue momentáneamente objeto contrastado en línea media'],
+        motor: ['Postura flexora simétrica de las 4 extremidades', 'Boca abajo gira la cabeza lateralmente para despejar vías aéreas']
+      }
+    },
+    {
+      key: 2, label: '2 meses',
+      domains: {
+        social: ['Se calma cuando le hablan o lo levantan', 'Mira la cara y sonríe cuando le hablás o sonreís', 'Parece contento al verte acercarte'],
+        lang: ['Emite sonidos distintos del llanto (gorjeo)', 'Reacciona a ruidos fuertes'],
+        cog: ['Te sigue con la mirada al moverte', 'Fija la vista en un juguete por varios segundos'],
+        motor: ['Sostiene la cabeza boca abajo', 'Mueve ambos brazos y piernas de forma simétrica', 'Abre brevemente las manos']
+      }
+    },
+    {
+      key: 4, label: '4 meses',
+      domains: {
+        social: ['Sonríe espontáneamente para llamar tu atención', 'Se ríe con carcajada suave', 'Mira, se mueve o vocaliza para captar atención'],
+        lang: ['Hace sonidos "ooo" / "aah" (arrullo)', 'Responde con sonidos cuando le hablás', 'Gira la cabeza hacia tu voz'],
+        cog: ['Abre la boca si ve el pecho o biberón', 'Se mira las manos con interés'],
+        motor: ['Sostiene la cabeza firme sin apoyo al tenerlo en brazos', 'Sostiene un juguete puesto en su mano', 'Usa un brazo para golpear juguetes colgantes', 'Lleva las manos a la boca', 'Boca abajo se apoya en codos/antebrazos']
+      }
+    },
+    {
+      key: 6, label: '6 meses',
+      domains: {
+        social: ['Reconoce personas conocidas', 'Le gusta mirarse en el espejo', 'Se ríe'],
+        lang: ['Se turna haciendo sonidos con vos', 'Hace sonidos/pedorretas con la boca', 'Emite chillidos'],
+        cog: ['Se lleva objetos a la boca para explorar', 'Alcanza el juguete que quiere', 'Cierra los labios si no quiere más comida'],
+        motor: ['Rueda de boca abajo a boca arriba', 'Se apoya en sus manos al estar sentado', 'Boca abajo empuja con brazos rectos']
+      }
+    },
+    {
+      key: 9, label: '9 meses',
+      domains: {
+        social: ['Tímido o temeroso ante extraños', 'Varias expresiones faciales', 'Mira cuando lo llaman por su nombre', 'Reacciona cuando te vas', 'Ríe con el juego "acá está"'],
+        lang: ['Emite cadenas de sonidos ("mamamama", "babababa")', 'Levanta los brazos para que lo levanten'],
+        cog: ['Busca objetos que caen fuera de la vista', 'Golpea dos objetos entre sí'],
+        motor: ['Pasa a sentado por sí mismo', 'Se sienta sin apoyo', 'Pasa objetos de una mano a la otra', 'Acerca comida usando los dedos (rastrillo)']
+      }
+    },
+    {
+      key: 12, label: '12 meses',
+      domains: {
+        social: ['Participa en juegos interactivos (ej. tortitas)'],
+        lang: ['Dice adiós con la mano', 'Dice "mamá" o "papá" u otro nombre específico', 'Entiende "no" (hace una pausa breve)'],
+        cog: ['Mete objetos dentro de un recipiente', 'Busca cosas que te ve esconder'],
+        motor: ['Se incorpora para pararse', 'Camina apoyado en muebles', 'Bebe de taza sin tapa (sostenida)', 'Pinza pulgar–índice para objetos pequeños']
+      }
+    },
+    {
+      key: 15, label: '15 meses',
+      domains: {
+        social: ['Imita a otros niños jugando', 'Muestra objetos que le gustan', 'Aplaude si se entusiasma', 'Demuestra afecto (abrazos/besos)'],
+        lang: ['Intenta decir 1–2 palabras además de mamá/papá', 'Mira un objeto familiar al nombrarlo', 'Sigue instrucciones con gesto y palabra', 'Señala para pedir algo o recibir ayuda'],
+        cog: ['Usa objetos por su función (teléfono, taza, libro)', 'Apila al menos 2 objetos pequeños'],
+        motor: ['Da algunos pasos solo', 'Usa los dedos para llevarse comida a la boca']
+      }
+    },
+    {
+      key: 18, label: '18 meses',
+      domains: {
+        social: ['Se aleja pero verifica que estés cerca', 'Señala para mostrar algo interesante', 'Mira páginas de un libro con vos', 'Colabora al vestirse o lavarse'],
+        lang: ['Dice ≥ 3 palabras además de mamá/papá', 'Sigue instrucciones de 1 paso SIN gestos'],
+        cog: ['Imita tareas cotidianas (ej. barrer)', 'Juega de forma simple con juguetes (empuja autito)'],
+        motor: ['Camina solo', 'Hace garabatos', 'Bebe de taza sin tapa', 'Se lleva comida con dedos / intenta cuchara', 'Sube o baja de un sillón solo']
+      }
+    },
+    {
+      key: 24, label: '24 meses (2 años)',
+      domains: {
+        social: ['Nota cuando otros están tristes o lastimados', 'Te mira en situación nueva para ver tu reacción'],
+        lang: ['Señala cosas en un libro cuando preguntás', 'Dice al menos 2 palabras juntas (ej. "más leche")', 'Señala ≥ 2 partes del cuerpo', 'Usa más gestos que solo saludar o señalar'],
+        cog: ['Sostiene un objeto en una mano mientras usa la otra', 'Intenta usar botones, perillas o interruptores', 'Juega con más de un juguete a la vez'],
+        motor: ['Patea una pelota', 'Corre', 'Sube algunos escalones (con o sin ayuda)', 'Come con cuchara']
+      }
+    },
+    {
+      key: 30, label: '30 meses (2 a 6 m)',
+      domains: {
+        social: ['Juega al lado de otros niños (juego paralelo)', 'Muestra lo que logra ("¡mirá!")', 'Sigue rutinas simples'],
+        lang: ['Dice ~50 palabras', 'Dice frases de ≥ 2 palabras con una acción', 'Nombra cosas en un libro', 'Usa pronombres ("yo", "mío", "vos")'],
+        cog: ['Juego simbólico (da de comer a un muñeco)', 'Sigue instrucciones simples de 2 pasos', 'Conoce al menos 1 color'],
+        motor: ['Gira perillas o desenrosca tapas', 'Se saca alguna prenda suelta', 'Salta con ambos pies', 'Pasa páginas de un libro de a una']
+      }
+    },
+    {
+      key: 36, label: '36 meses (3 años)',
+      domains: {
+        social: ['Se calma ~10 min después de despedirse', 'Se une a jugar con otros niños'],
+        lang: ['Conversación de ≥ 2 intercambios', 'Pregunta quién / qué / dónde / por qué', 'Dice su nombre de pila cuando se lo piden', 'Se le entiende la mayor parte de lo que habla'],
+        cog: ['Dibuja un círculo si le muestran cómo', 'Evita peligros simples (cosas calientes) al advertirle'],
+        motor: ['Ensarta objetos grandes (ej. cuentas)', 'Se pone alguna prenda', 'Usa tenedor']
+      }
+    },
+    {
+      key: 48, label: '48 meses (4 años)',
+      domains: {
+        social: ['Juega a ser otro personaje (juego de roles)', 'Pide jugar con otros niños', 'Consuela a quien está triste/lastimado', 'Adapta conducta según el lugar'],
+        lang: ['Oraciones de ≥ 4 palabras', 'Cuenta algo de su día', 'Responde preguntas simples ("¿para qué sirve...?")'],
+        cog: ['Nombra algunos colores', 'Anticipa qué sigue en un cuento conocido', 'Dibuja figura humana con ≥ 3 partes'],
+        motor: ['Atrapa pelota grande casi siempre', 'Se sirve agua/comida con supervisión', 'Desabotona botones', 'Sostiene lápiz entre pulgar e índice']
+      }
+    },
+    {
+      key: 60, label: '60 meses (5 años)',
+      domains: {
+        social: ['Sigue reglas o espera turno en juegos', 'Canta, baila o actúa', 'Realiza pequeñas tareas simples'],
+        lang: ['Cuenta historia con ≥ 2 eventos', 'Conversación de > 3 intercambios', 'Responde preguntas sobre un cuento', 'Usa o reconoce rimas simples'],
+        cog: ['Cuenta hasta 10', 'Nombra algunos números del 1 al 5', 'Usa nociones de tiempo (ayer, mañana)', 'Presta atención 5–10 min en actividad', 'Escribe o nombra algunas letras'],
+        motor: ['Abotona algunos botones', 'Salta en un solo pie']
+      }
+    }
+  ];
+
+  const DOMAIN_LABELS = {
+    social: 'Socioemocional',
+    lang: 'Lenguaje y Comunicación',
+    cog: 'Cognitivo',
+    motor: 'Motor (grueso y fino)'
+  };
+
+  // Reflejos clásicos: statusAt recibe meses de EDAD CRONOLÓGICA.
+  const REFLEXES = [
+    {
+      id: 'busqueda', name: 'Búsqueda (hociqueo)', type: 'Arcaico',
+      window: '0 m → desaparece 3–4 m (hasta ~6 m dormido)',
+      cue: 'Roce en comisura labial / mejilla → gira cabeza y abre boca hacia el estímulo.',
+      statusAt: m => m < 3 ? 'present' : m <= 6 ? 'transition' : 'absent'
+    },
+    {
+      id: 'succion', name: 'Succión', type: 'Arcaico',
+      window: '0 m (~34 sem EG) → voluntaria 3–4 m',
+      cue: 'Estímulo en paladar/labios → succión rítmica coordinada con deglución.',
+      statusAt: m => m < 3 ? 'present' : m <= 6 ? 'transition' : 'absent'
+    },
+    {
+      id: 'moro', name: 'Moro (sobresalto)', type: 'Arcaico',
+      window: '0 m → disminuye 3–4 m; desaparece 4–6 m',
+      cue: 'Caída súbita controlada de cabeza → abducción/extensión seguida de aducción de brazos. Verificar simetría.',
+      statusAt: m => m < 4 ? 'present' : m <= 6 ? 'transition' : 'absent'
+    },
+    {
+      id: 'prension_palmar', name: 'Prensión palmar', type: 'Arcaico',
+      window: '0 m → desaparece 4–6 m',
+      cue: 'Presión en palma cubital → flexión tónica de los dedos.',
+      statusAt: m => m < 4 ? 'present' : m <= 6 ? 'transition' : 'absent'
+    },
+    {
+      id: 'rtca', name: 'Tónico cervical asimétrico (RTCA)', type: 'Arcaico',
+      window: '0–1 m → desaparece 5–6 m',
+      cue: 'Rotación cefálica pasiva → extensión del lado facial y flexión contralateral. Postura obligada siempre es alerta.',
+      statusAt: m => m < 5 ? 'present' : m <= 6 ? 'transition' : 'absent'
+    },
+    {
+      id: 'marcha_auto', name: 'Marcha automática', type: 'Arcaico',
+      window: '0 m → desaparece ~2 m (6 sem – 3 m)',
+      cue: 'Suspensión axilar apoyando pies inclinados → pasos alternos.',
+      statusAt: m => m < 1.5 ? 'present' : m <= 3 ? 'transition' : 'absent'
+    },
+    {
+      id: 'galant', name: 'Incurvación del tronco (Galant)', type: 'Arcaico',
+      window: '0 m → desaparece 4–6 m',
+      cue: 'En prono, roce paravertebral dorsal → incurvación del tronco hacia el lado estimulado.',
+      statusAt: m => m < 4 ? 'present' : m <= 6 ? 'transition' : 'absent'
+    },
+    {
+      id: 'prension_plantar', name: 'Prensión plantar', type: 'Arcaico',
+      window: '0 m → desaparece 9–12 m',
+      cue: 'Presión bajo cabezas metatarsianas → flexión de los dedos del pie.',
+      statusAt: m => m < 9 ? 'present' : m <= 12 ? 'transition' : 'absent'
+    },
+    {
+      id: 'babinski', name: 'Respuesta plantar (Babinski)', type: 'Reflejo plantar',
+      window: 'Extensora fisiol. 0–12 m → flexora ~12–24 m',
+      cue: 'Roce lateral de planta → marcar «Persistente» si permanece claramente extensora > 24 m.',
+      statusAt: m => m < 12 ? 'present' : m <= 24 ? 'transition' : 'absent'
+    },
+    {
+      id: 'landau', name: 'Landau (enderezamiento ventral)', type: 'Postural',
+      window: 'Aparece 3–5 m → se integra ~12–24 m',
+      cue: 'Suspensión ventral horizontal → extiende cabeza, tronco y caderas (arco dorsal).',
+      statusAt: m => m < 3 ? 'future' : m < 5 ? 'transition_in' : m <= 12 ? 'present' : m <= 24 ? 'transition' : 'absent'
+    },
+    {
+      id: 'paracaidas_lat', name: 'Paracaídas lateral', type: 'Postural',
+      window: 'Aparece 6–8 m → de por vida',
+      cue: 'Sentado, inclinación lateral suave → extiende brazo ipsilateral para apoyarse.',
+      statusAt: m => m < 6 ? 'future' : m < 8 ? 'transition_in' : 'present_life'
+    },
+    {
+      id: 'paracaidas_ant', name: 'Paracaídas anterior (frontal)', type: 'Postural',
+      window: 'Aparece 7–9 m → de por vida',
+      cue: 'Suspensión ventral proyectado hacia abajo → extensión rápida y simétrica de brazos.',
+      statusAt: m => m < 7 ? 'future' : m < 9 ? 'transition_in' : 'present_life'
+    },
+    {
+      id: 'paracaidas_post', name: 'Paracaídas posterior', type: 'Postural',
+      window: 'Aparece 9–12 m → de por vida',
+      cue: 'Sentado, inclinación suave hacia atrás → extiende brazos/manos atrás en protección.',
+      statusAt: m => m < 9 ? 'future' : m < 12 ? 'transition_in' : 'present_life'
+    }
+  ];
+
+  // Solo los estados activos / en transición corresponden a la edad cronológica calculada
+  const ACTIVE_REFLEX_STATES = new Set(['present', 'present_life', 'transition_in', 'transition']);
+
+  const state = {
+    mode: 'guided',
+    unlocked: 1,
+    s1: null,
+    currentBracketKey: 0,
+    msAnswers: {},
+    refAnswers: {},
+    s2: null,
+    s3: null,
+    stepStatus: { 1: 'active', 2: 'locked', 3: 'locked', 4: 'locked', 5: 'locked' }
+  };
+
+  const todayStr = () => new Date().toISOString().slice(0, 10);
+  $('visitDate').value = todayStr();
+
+  MILESTONES.forEach(b => {
+    const opt = document.createElement('option');
+    opt.value = String(b.key);
+    opt.textContent = b.label;
+    $('manualBracket').appendChild(opt);
+  });
+
+  const esc = str => String(str ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+  const num = id => { const v = parseFloat($(id).value); return Number.isFinite(v) ? v : null; };
+  const fmt = (v, d = 1) => Number.isFinite(v) ? v.toFixed(d) : '—';
+
+  function formatDaysAsAge(days) {
+    const c = Math.max(0, days);
+    const y = Math.floor(c / 365.25);
+    const rem = c - y * 365.25;
+    const m = Math.floor(rem / 30.4375);
+    const d = Math.round(rem - m * 30.4375);
+    return `${y} a ${m} m ${d} d`;
+  }
+  function calcAge(dobStr, dateStr, gaWeeks = null) {
+    if (!dobStr || !dateStr) return null;
+    const dob = new Date(dobStr + 'T00:00:00');
+    const dt = new Date(dateStr + 'T00:00:00');
+    if (isNaN(dob) || isNaN(dt) || dt < dob) return null;
+    const days = (dt - dob) / 86400000;
+    let y = dt.getFullYear() - dob.getFullYear();
+    let m = dt.getMonth() - dob.getMonth();
+    let d = dt.getDate() - dob.getDate();
+    if (d < 0) { m--; d += new Date(dt.getFullYear(), dt.getMonth(), 0).getDate(); }
+    if (m < 0) { y--; m += 12; }
+    const chronoMonths = (days / 365.25) * 12;
+    let effDays = days, corrected = false;
+    if (gaWeeks !== null && gaWeeks >= 23 && gaWeeks < 37 && chronoMonths < 24) {
+      effDays = Math.max(0, days - (40 - gaWeeks) * 7);
+      corrected = true;
+    }
+    return {
+      chronoDays: days,
+      chronoMonths,
+      chronoLabel: `${y} a ${m} m ${d} d`,
+      effDays,
+      effYears: effDays / 365.25,
+      effMonths: (effDays / 365.25) * 12,
+      effLabel: corrected ? formatDaysAsAge(effDays) : `${y} a ${m} m ${d} d`,
+      corrected
+    };
+  }
+
+  function bracketForMonths(m) {
+    let chosen = MILESTONES[0];
+    for (const b of MILESTONES) {
+      if (m >= b.key) chosen = b;
+    }
+    return chosen;
+  }
+  function nextBracketAfter(key) {
+    const idx = MILESTONES.findIndex(b => b.key === key);
+    return (idx >= 0 && idx < MILESTONES.length - 1) ? MILESTONES[idx + 1] : null;
+  }
+  function getVisibleReflexes(chronoMonths, showAll) {
+    if (showAll) return REFLEXES;
+    if (chronoMonths === null) return [];
+    return REFLEXES.filter(r => ACTIVE_REFLEX_STATES.has(r.statusAt(chronoMonths)));
+  }
+
+  function setTag(id, cls, text) {
+    const el = $(id);
+    el.className = 'step-tag' + (cls ? ' ' + cls : '');
+    el.textContent = text;
+  }
+  function syncVisibility() {
+    for (let i = 1; i <= 5; i++) {
+      $(`step${i}`).classList.toggle('hidden', !(state.mode === 'all' || i <= state.unlocked));
+    }
+    $('btnCalcAllTop').classList.toggle('hidden', state.mode !== 'all');
+    $('manualBracketWrap').classList.toggle('hidden', state.mode !== 'all');
+    const tb = $('btnToggleAll');
+    tb.textContent = state.mode === 'all' ? 'Volver al modo guiado' : 'Mostrar todas las herramientas';
+    tb.classList.toggle('active', state.mode === 'all');
+    document.querySelectorAll('.step-pill').forEach((pill, idx) => {
+      const n = idx + 1;
+      pill.classList.remove('locked', 'active', 'ok', 'warn', 'bad');
+      if (state.mode !== 'all' && n > state.unlocked) pill.classList.add('locked');
+      else if (state.stepStatus[n] && state.stepStatus[n] !== 'locked') pill.classList.add(state.stepStatus[n]);
+      else pill.classList.add('active');
+    });
+  }
+  function scrollToEl(id) {
+    const el = $(id);
+    if (el && !el.classList.contains('hidden')) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function getChecked(containerId) {
+    return Array.from(document.querySelectorAll(`#${containerId} input:checked`)).map(el => el.value);
+  }
+
+  // ---- RENDER PASO 2: HITOS ----
+  function renderMilestones(bracketKey) {
+    const b = MILESTONES.find(x => x.key === bracketKey) || MILESTONES[0];
+    state.currentBracketKey = b.key;
+    $('manualBracket').value = String(b.key);
+
+    const over5 = state.s1 && state.s1.age.effMonths >= 72;
+    const ageTxt = state.s1
+      ? `Edad ${state.s1.age.corrected ? 'corregida' : 'evaluada'}: <strong>${esc(state.s1.age.effLabel)}</strong> (${fmt(state.s1.age.effMonths, 1)} m) → hitos exigibles de la etapa <strong>${esc(b.label)}</strong>.`
+      : `Mostrando etapa de referencia: <strong>${esc(b.label)}</strong>.`;
+    $('step2Meta').innerHTML = ageTxt + (over5 ? ' <em>(&gt; 6 años: evaluar además lectoescritura, atención y desempeño escolar).</em>' : '');
+
+    $('milestonesContainer').innerHTML = Object.entries(b.domains).map(([dom, items]) => `
+      <div class="domain-box">
+        <h4>${esc(DOMAIN_LABELS[dom])}</h4>
+        ${items.map((txt, idx) => {
+          const id = `${b.key}_${dom}_${idx}`;
+          const val = state.msAnswers[id] || '';
+          const cls = val ? `val-${val}` : '';
+          return `
+            <div class="ms-row">
+              <span>${esc(txt)}</span>
+              <select data-ms="${id}" class="${cls}">
+                <option value="" ${val === '' ? 'selected' : ''}>No eval.</option>
+                <option value="si" ${val === 'si' ? 'selected' : ''}>Sí</option>
+                <option value="duda" ${val === 'duda' ? 'selected' : ''}>Duda</option>
+                <option value="no" ${val === 'no' ? 'selected' : ''}>No</option>
+              </select>
+            </div>`;
+        }).join('')}
+      </div>`).join('');
+
+    $('milestonesContainer').querySelectorAll('select[data-ms]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        state.msAnswers[sel.dataset.ms] = sel.value;
+        sel.className = sel.value ? `val-${sel.value}` : '';
+      });
+    });
+
+    const nxt = nextBracketAfter(b.key);
+    if (nxt) {
+      const previewItems = Object.entries(nxt.domains)
+        .map(([d, arr]) => `<li><strong>${esc(DOMAIN_LABELS[d])}:</strong> ${esc(arr.slice(0, 2).join('; '))}.</li>`)
+        .join('');
+      $('nextStagePreview').innerHTML = `
+        <details class="preview">
+          <summary>Vista previa / estimulación para la próxima etapa: ${esc(nxt.label)}</summary>
+          <ul>${previewItems}</ul>
+          <div class="hint">Estos hitos todavía no son exigibles como retraso; sirven para orientar juego y estimulación a la familia.</div>
+        </details>`;
+    } else {
+      $('nextStagePreview').innerHTML = `
+        <div class="hint" style="margin-top:8px;">En mayores de 5–6 años se continúa con vigilancia escolar (lectoescritura, cálculo básico, atención, funciones ejecutivas, conducta social y coordinación motora).</div>`;
+    }
+  }
+
+  // ---- RENDER PASO 3: REFLEJOS (SOLO EDAD CRONOLÓGICA) ----
+  function statusMeta(st) {
+    switch (st) {
+      case 'present': return { cls: 'info', label: 'Debe estar presente' };
+      case 'present_life': return { cls: 'info', label: 'Presente de por vida' };
+      case 'transition_in': return { cls: 'warn', label: 'Apareciendo' };
+      case 'transition': return { cls: 'warn', label: 'En integración / transición' };
+      case 'absent': return { cls: 'neutral', label: 'Debe haber desaparecido' };
+      case 'future': return { cls: 'neutral', label: 'Aún no esperado' };
+      default: return { cls: 'neutral', label: 'Referencia' };
+    }
+  }
+
+  function evalSingleReflex(r, st, ans) {
+    if (!ans || ans === 'ok') return 'ok';
+    if (ans === 'asimetrico') return 'bad';
+    if (!st) return 'neutral';
+    if (st === 'present' || st === 'present_life') return ans === 'ausente' ? 'bad' : 'ok';
+    if (st === 'absent') return ans === 'persistente' ? 'bad' : 'ok';
+    if (st === 'transition' || st === 'transition_in') return (ans === 'ausente' || ans === 'persistente') ? 'warn' : 'ok';
+    return 'neutral';
+  }
+
+  function renderReflexes() {
+    const m = state.s1 ? state.s1.age.chronoMonths : null;
+    const showAll = $('chkShowAllRef').checked;
+    const list = getVisibleReflexes(m, showAll);
+
+    if (m === null) {
+      $('step3Meta').innerHTML = showAll
+        ? 'Mostrando los 13 reflejos de referencia (sin fecha cargada aún).'
+        : 'Calculá la edad cronológica en el Paso 1 para filtrar los reflejos que corresponden a esa edad.';
+    } else {
+      const premNote = (state.s1 && state.s1.age.corrected)
+        ? ' · <em>no corregida</em>' : '';
+      $('step3Meta').innerHTML = showAll
+        ? `Mostrando los 13 reflejos contrastados contra edad cronológica: <strong>${esc(state.s1.age.chronoLabel)}</strong> (${fmt(m, 1)} m${premNote}).`
+        : `<strong>${list.length} reflejo(s)</strong> correspondiente(s) a edad cronológica <strong>${esc(state.s1.age.chronoLabel)}</strong> (${fmt(m, 1)} m${premNote}).`;
+    }
+
+    if (!list.length) {
+      $('reflexContainer').innerHTML = '<div class="alert info">Ingresá la fecha de nacimiento y la fecha de consulta en el Paso 1 para mostrar únicamente los reflejos correspondientes a la edad cronológica calculada (o marcá «Incluir ausentes / futuros (13)» para consultar toda la tabla).</div>';
+      return;
+    }
+
+    $('reflexContainer').innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Reflejo / Tipo</th>
+            <th>Ventana esperada</th>
+            <th>Estado esperado</th>
+            <th>Hallazgo en consultorio</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map(r => {
+            const st = m !== null ? r.statusAt(m) : null;
+            const meta = st ? statusMeta(st) : { cls: 'neutral', label: 'Según edad' };
+            const ans = state.refAnswers[r.id] || '';
+            const sev = evalSingleReflex(r, st, ans);
+            const rowCls = sev === 'bad' ? 'ref-bad' : sev === 'warn' ? 'ref-warn' : '';
+            return `
+              <tr class="${rowCls}" data-refrow="${r.id}">
+                <td><strong>${esc(r.name)}</strong> <span class="chip neutral">${esc(r.type)}</span><span class="ref-cue">${esc(r.cue)}</span></td>
+                <td>${esc(r.window)}</td>
+                <td><span class="chip ${meta.cls}">${esc(meta.label)}</span></td>
+                <td>
+                  <select data-ref="${r.id}">
+                    <option value="" ${ans === '' ? 'selected' : ''}>No eval.</option>
+                    <option value="ok" ${ans === 'ok' ? 'selected' : ''}>Acorde</option>
+                    <option value="ausente" ${ans === 'ausente' ? 'selected' : ''}>Ausente</option>
+                    <option value="persistente" ${ans === 'persistente' ? 'selected' : ''}>Persistente</option>
+                    <option value="asimetrico" ${ans === 'asimetrico' ? 'selected' : ''}>Asimétrico</option>
+                  </select>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+
+    $('reflexContainer').querySelectorAll('select[data-ref]').forEach(sel => {
+      sel.addEventListener('change', () => {
+        const id = sel.dataset.ref;
+        state.refAnswers[id] = sel.value;
+        const r = REFLEXES.find(x => x.id === id);
+        const st = m !== null ? r.statusAt(m) : null;
+        const sev = evalSingleReflex(r, st, sel.value);
+        const tr = sel.closest('tr');
+        tr.classList.remove('ref-bad', 'ref-warn');
+        if (sev === 'bad') tr.classList.add('ref-bad');
+        else if (sev === 'warn') tr.classList.add('ref-warn');
+      });
+    });
+  }
+
+  function renderMchatBox() {
+    const m = state.s1 ? state.s1.age.effMonths : null;
+    if (m !== null && m >= 16 && m <= 30) {
+      $('mchatBox').classList.remove('hidden');
+      $('mchatBox').innerHTML = `<div class="alert warn" style="margin-bottom:8px;"><strong>Ventana de tamizaje de TEA (${fmt(m, 1)} m):</strong> la AAP recomienda aplicar <strong>M-CHAT-R/F</strong> de rutina entre los 16 y 30 meses (especialmente en los controles de 18 y 24 m).</div>`;
+    } else {
+      $('mchatBox').classList.add('hidden');
+      $('mchatBox').innerHTML = '';
+    }
+  }
+
+  // ---- EVALUACIÓN PASO 1 ----
+  function evalStep1(advance = true) {
+    const sex = $('sex').value;
+    const dobStr = $('dob').value;
+    const visitStr = $('visitDate').value;
+    const isPrem = $('isPremature').checked;
+    const gaRaw = isPrem ? num('gaWeeks') : null;
+    const gaValid = (isPrem && gaRaw !== null && gaRaw >= 23 && gaRaw < 37) ? gaRaw : null;
+
+    const missing = [];
+    if (!dobStr) missing.push('fecha de nacimiento');
+    if (!visitStr) missing.push('fecha de consulta');
+    const age = (dobStr && visitStr) ? calcAge(dobStr, visitStr, gaValid) : null;
+    if (dobStr && visitStr && !age) missing.push('fecha de consulta ≥ nacimiento');
+
+    if (missing.length) {
+      $('step1Msg').innerHTML = `<div class="alert bad">Completá para continuar: <strong>${esc(missing.join(', '))}</strong>.</div>`;
+      $('step1Out').classList.add('hidden');
+      state.s1 = null;
+      return false;
+    }
+
+    $('step1Msg').innerHTML = (isPrem && gaRaw !== null && gaValid === null)
+      ? '<div class="alert warn">La edad gestacional para prematurez debe estar entre 23 y 36,9 semanas.</div>' : '';
+
+    // Limpiar respuestas previas de reflejos si cambió la fecha del paciente
+    if (state.s1 && (state.s1.dobStr !== dobStr || state.s1.visitStr !== visitStr)) {
+      state.refAnswers = {};
+      state.s3 = null;
+      $('step3Out').classList.add('hidden');
+      $('step3Out').innerHTML = '';
+      setTag('tag3', '', 'Pendiente');
+    }
+
+    const bracket = bracketForMonths(age.effMonths);
+    const regresion = $('chkRegresion').checked;
+    const asimetria = $('chkAsimetria').checked;
+
+    state.s1 = { sex, dobStr, visitStr, gaValid, age, bracket, regresion, asimetria };
+    const cls = (regresion || asimetria) ? 'bad' : 'ok';
+    state.stepStatus[1] = cls;
+    setTag('tag1', cls, (regresion || asimetria) ? 'Alerta prioritaria' : bracket.label);
+
+    const premInfo = (isPrem && gaValid !== null && age.chronoMonths >= 24)
+      ? ' · ≥ 24 m cronológicos (ya no se corrige)'
+      : age.corrected ? ` · Cronol.: ${age.chronoLabel} (EG ${fmt(gaValid, 1)} s)` : '';
+    const activeRefCount = getVisibleReflexes(age.chronoMonths, false).length;
+
+    $('step1Out').innerHTML = `
+      <div class="results-grid">
+        <div class="metric">
+          <div class="k">${age.corrected ? 'Edad Corregida (hitos)' : 'Edad Cronológica'}</div>
+          <div class="v">${esc(age.effLabel)}</div>
+          <div class="s">${fmt(age.effMonths, 1)} meses${esc(premInfo)}</div>
+        </div>
+        <div class="metric">
+          <div class="k">Etapa de Hitos Exigible</div>
+          <div class="v">${esc(bracket.label)}</div>
+          <div class="s">Criterio CDC/AAP 2022 (≥ 75 %)</div>
+        </div>
+        <div class="metric">
+          <div class="k">Reflejos a Evaluar</div>
+          <div class="v">${activeRefCount} reflejo(s)</div>
+          <div class="s">Por edad cronol. (${fmt(age.chronoMonths, 1)} m)</div>
+        </div>
+        <div class="metric ${(regresion || asimetria) ? 'bad' : 'ok'}">
+          <div class="k">Alertas Inmediatas</div>
+          <div class="v">${(regresion || asimetria) ? 'Presentes' : 'Ninguna'}</div>
+          <div class="s">${regresion ? 'Regresión ' : ''}${asimetria ? 'Asimetría/tono' : (!regresion ? 'Continuar vigilancia' : '')}</div>
+        </div>
+      </div>
+      ${(regresion || asimetria) ? '<div class="alerts"><div class="alert bad"><strong>Bandera roja inmediata:</strong> la regresión o la asimetría/alteración marcada del tono requieren evaluación neuropediátrica sin esperar. Completá igualmente hitos y reflejos para documentar el hallazgo.</div></div>' : ''}`;
+    $('step1Out').classList.remove('hidden');
+
+    renderMilestones(bracket.key);
+    renderReflexes();
+    renderMchatBox();
+
+    if (advance && state.mode === 'guided') {
+      state.unlocked = Math.max(state.unlocked, 2);
+      if (state.stepStatus[2] === 'locked') state.stepStatus[2] = 'active';
+      syncVisibility();
+      scrollToEl('step2');
+    } else {
+      syncVisibility();
+    }
+    return true;
+  }
+
+  // ---- EVALUACIÓN PASO 2 ----
+  function evalStep2(advance = true) {
+    const b = MILESTONES.find(x => x.key === state.currentBracketKey) || MILESTONES[0];
+    const stats = {};
+    let totalNo = 0, totalDuda = 0, totalSi = 0, totalEval = 0, maxNoInDomain = 0;
+
+    for (const [dom, items] of Object.entries(b.domains)) {
+      let no = 0, duda = 0, si = 0;
+      items.forEach((_, idx) => {
+        const val = state.msAnswers[`${b.key}_${dom}_${idx}`] || '';
+        if (val === 'no') no++;
+        else if (val === 'duda') duda++;
+        else if (val === 'si') si++;
+      });
+      stats[dom] = { total: items.length, si, duda, no };
+      totalNo += no; totalDuda += duda; totalSi += si; totalEval += (si + duda + no);
+      if (no > maxNoInDomain) maxNoInDomain = no;
+    }
+
+    state.s2 = { bracket: b, stats, totalNo, totalDuda, totalSi, totalEval, maxNoInDomain };
+    const cls = (maxNoInDomain >= 2 || totalNo >= 3) ? 'bad' : (totalNo >= 1 || totalDuda >= 2) ? 'warn' : 'ok';
+    state.stepStatus[2] = totalEval === 0 ? 'active' : cls;
+    setTag('tag2', totalEval === 0 ? '' : cls,
+      totalEval === 0 ? 'Sin cargar' : totalNo > 0 ? `${totalNo} no logrado(s)` : totalDuda > 0 ? `${totalDuda} en duda` : 'Acorde');
+
+    if (totalEval === 0) {
+      $('step2Out').innerHTML = '<div class="alert info">No se calificaron hitos aún. Podés continuar igualmente a Reflejos.</div>';
+    } else if (cls === 'bad') {
+      $('step2Out').innerHTML = `<div class="alert bad"><strong>Múltiples hitos ausentes (${totalNo} «No», máx. ${maxNoInDomain} en una misma área).</strong> Criterio claro para pesquisa formal e interconsulta orientada.</div>`;
+    } else if (cls === 'warn') {
+      $('step2Out').innerHTML = `<div class="alert warn"><strong>Atención (${totalNo} «No», ${totalDuda} «Duda»):</strong> bajo criterio CDC 2022 (≥ 75 %), incluso 1 hito ausente amerita evaluación dirigida y no solo esperar pasivamente.</div>`;
+    } else {
+      $('step2Out').innerHTML = `<div class="alert ok"><strong>Hitos evaluados acordes a la etapa (${totalSi} «Sí»).</strong> Continuar con examen de reflejos.</div>`;
+    }
+    $('step2Out').classList.remove('hidden');
+
+    if (advance && state.mode === 'guided') {
+      state.unlocked = Math.max(state.unlocked, 3);
+      if (state.stepStatus[3] === 'locked') state.stepStatus[3] = 'active';
+      syncVisibility();
+      scrollToEl('step3');
+    } else {
+      syncVisibility();
+    }
+  }
+
+  // ---- EVALUACIÓN PASO 3 (POR EDAD CRONOLÓGICA) ----
+  function evalStep3(advance = true) {
+    const m = state.s1 ? state.s1.age.chronoMonths : null;
+    const badList = [], warnList = [];
+    let evalCount = 0;
+
+    REFLEXES.forEach(r => {
+      const ans = state.refAnswers[r.id] || '';
+      if (!ans) return;
+      evalCount++;
+      const st = m !== null ? r.statusAt(m) : null;
+      const sev = evalSingleReflex(r, st, ans);
+      if (sev === 'bad') badList.push(`${r.name}: ${ans}`);
+      else if (sev === 'warn') warnList.push(`${r.name}: ${ans} (en transición)`);
+    });
+
+    state.s3 = { evalCount, badList, warnList };
+    const cls = badList.length ? 'bad' : warnList.length ? 'warn' : 'ok';
+    state.stepStatus[3] = evalCount === 0 ? 'active' : cls;
+    setTag('tag3', evalCount === 0 ? '' : cls,
+      evalCount === 0 ? 'Sin cargar' : badList.length ? `${badList.length} alterado(s)` : warnList.length ? `${warnList.length} en transición` : 'Acorde');
+
+    if (evalCount === 0) {
+      $('step3Out').innerHTML = '<div class="alert info">Sin reflejos registrados. Podés continuar al Paso 4.</div>';
+    } else if (badList.length) {
+      $('step3Out').innerHTML = `<div class="alert bad"><strong>Reflejo(s) alterado(s) para la edad cronológica:</strong> ${esc(badList.join('; '))}.</div>`;
+    } else if (warnList.length) {
+      $('step3Out').innerHTML = `<div class="alert warn"><strong>En vigilancia / transición:</strong> ${esc(warnList.join('; '))}. Re-evaluar en el próximo control.</div>`;
+    } else {
+      $('step3Out').innerHTML = `<div class="alert ok"><strong>Reflejos evaluados acordes a la edad cronológica (${evalCount} revisado/s).</strong></div>`;
+    }
+    $('step3Out').classList.remove('hidden');
+
+    if (advance && state.mode === 'guided') {
+      state.unlocked = Math.max(state.unlocked, 4);
+      if (state.stepStatus[4] === 'locked') state.stepStatus[4] = 'active';
+      syncVisibility();
+      scrollToEl('step4');
+    } else {
+      syncVisibility();
+    }
+  }
+
+  // ---- DICTAMEN FINAL (PASO 5) ----
+  function renderVerdict() {
+    if (!state.s2) evalStep2(false);
+    if (!state.s3) evalStep3(false);
+    const s1 = state.s1;
+    const s2 = state.s2;
+    const s3 = state.s3;
+    const risks = getChecked('riskChecks');
+
+    const reg = s1 && s1.regresion;
+    const asim = s1 && s1.asimetria;
+    const teaRisk = risks.includes('Signos de alarma TEA (poco contacto visual, no responde al nombre, no señala)');
+    const hearRisk = risks.includes('Sospecha de hipoacusia u OEA alteradas / ausentes');
+    const visRisk = risks.includes('Duda visual (no fija/sigue, estrabismo persistente, leucocoria)');
+    const hcRisk = risks.includes('Macrocefalia, microcefalia o estancamiento del perímetro cefálico');
+    const schoolRisk = risks.includes('Dificultades escolares / lectura / atención (>5 años)');
+    const motorNo = s2.stats.motor && s2.stats.motor.no > 0;
+    const langNo = s2.stats.lang && s2.stats.lang.no > 0;
+    const socialNo = s2.stats.social && s2.stats.social.no > 0;
+
+    const priority = reg || asim || s3.badList.length > 0 || s2.maxNoInDomain >= 2 || s2.totalNo >= 3 || hcRisk;
+    const actionNeeded = s2.totalNo >= 1 || s2.totalDuda >= 2 || s3.warnList.length > 0 || teaRisk || hearRisk || visRisk || schoolRisk;
+    const riskFollow = risks.length > 0;
+
+    let vCls = 'ok', kicker = 'Conducta orientativa', title = 'Desarrollo acorde — Control de rutina y estimulación';
+    let sub = 'No se detectaron hitos ausentes, reflejos patológicos ni banderas rojas. Reforzar juego interactivo, lectura compartida, baja exposición a pantallas y continuar controles habituales.';
+
+    if (priority) {
+      vCls = 'bad';
+      kicker = 'Conducta orientativa — Prioridad alta';
+      title = 'Evaluación diagnóstica prioritaria / derivación especializada';
+      sub = 'Se identificaron banderas rojas mayores (regresión, asimetría, reflejos alterados, múltiples hitos ausentes o alteración del PC). Iniciar evaluación orientada y derivar sin demora.';
+    } else if (actionNeeded) {
+      vCls = 'warn';
+      kicker = 'Conducta orientativa — Acción temprana';
+      title = 'Pesquisa formal estandarizada + interconsulta orientada';
+      sub = 'Bajo el criterio CDC/AAP 2022, un hito ausente o una alerta específica requiere evaluación estructurada (PRUNAPE / IODI / M-CHAT-R/F / audición) en lugar de esperar pasivamente.';
+    } else if (riskFollow) {
+      vCls = 'warn';
+      kicker = 'Conducta orientativa — Vigilancia reforzada';
+      title = 'Control estrecho en 1–3 meses y pesquisa preventiva según edad';
+      sub = 'Sin fallos actuales en hitos ni reflejos, pero existen factores de riesgo. Mantener seguimiento cercano y completar pruebas de tamizaje pendientes.';
+    }
+
+    const reasons = [];
+    if (s1) {
+      reasons.push(`Hitos evaluados según ${s1.age.corrected ? 'edad corregida' : 'edad cronológica'} <strong>${esc(s1.age.effLabel)}</strong> → etapa <strong>${esc(s2.bracket.label)}</strong>.`);
+      reasons.push(`Reflejos evaluados estrictamente por edad cronológica: <strong>${esc(s1.age.chronoLabel)}</strong> (${fmt(s1.age.chronoMonths, 1)} m).`);
+    }
+    if (reg) reasons.push('<strong>Regresión del desarrollo reportada</strong> (pérdida de habilidades ya adquiridas).');
+    if (asim) reasons.push('<strong>Asimetría motora o alteración marcada del tono muscular</strong>.');
+    if (s2.totalEval > 0) reasons.push(`Hitos evaluados: ${s2.totalSi} «Sí», ${s2.totalDuda} «Duda», ${s2.totalNo} «No».`);
+    if (s3.badList.length) reasons.push(`Reflejos alterados: ${esc(s3.badList.join('; '))}.`);
+    if (s3.warnList.length) reasons.push(`Reflejos en transición a vigilar: ${esc(s3.warnList.join('; '))}.`);
+    if (risks.length) reasons.push(`Factores de riesgo marcados: ${esc(risks.join('; '))}.`);
+
+    state.stepStatus[4] = risks.length ? 'warn' : 'ok';
+    state.stepStatus[5] = vCls;
+    setTag('tag4', state.stepStatus[4], risks.length ? `${risks.length} factor(es)` : 'Sin factores');
+    setTag('tag5', vCls, priority ? 'Prioridad alta' : actionNeeded ? 'Pesquisa / interconsulta' : 'Rutina');
+
+    $('verdictOut').innerHTML = `
+      <div class="verdict-box ${vCls}">
+        <div class="verdict-kicker">${esc(kicker)}</div>
+        <div class="verdict-title">${esc(title)}</div>
+        <p class="verdict-sub">${esc(sub)}</p>
+        <ul class="reasons-list">${reasons.map(r => `<li>${r}</li>`).join('')}</ul>
+      </div>`;
+
+    const rows = Object.entries(s2.stats).map(([dom, st]) => {
+      const c = st.no >= 2 ? 'bad' : (st.no === 1 || st.duda >= 2) ? 'warn' : (st.si > 0 ? 'ok' : 'neutral');
+      const lbl = st.no >= 2 ? 'Alerta área' : st.no === 1 ? '1 hito ausente' : st.duda >= 2 ? 'Dudas' : st.si > 0 ? 'Acorde' : 'Sin eval.';
+      return `<tr><td><strong>${esc(DOMAIN_LABELS[dom])}</strong></td><td>${st.si} / ${st.total}</td><td>${st.duda}</td><td>${st.no}</td><td><span class="chip ${c}">${lbl}</span></td></tr>`;
+    }).join('');
+    $('domainTableWrap').innerHTML = `
+      <table>
+        <thead><tr><th>Área</th><th>Logrados («Sí»)</th><th>Duda</th><th>No logrados</th><th>Estado</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+
+    const groups = [];
+    if (reg || asim || s3.badList.length || hcRisk) {
+      groups.push({
+        cls: 'bad',
+        title: 'Evaluación neurológica prioritaria',
+        items: [
+          'Derivación a Neurología Pediátrica (y kinesiología/estimulación temprana si hay compromiso motor o de tono).',
+          'Según edad y hallazgos: ecografía cerebral transfontanelar (fontanela abierta) o neuroimagen (RM), evaluación metabólica/genética según criterio especializado.'
+        ]
+      });
+    }
+    if (langNo || hearRisk || socialNo || teaRisk || s2.totalNo >= 1) {
+      groups.push({
+        cls: (s2.maxNoInDomain >= 2 || teaRisk) ? 'bad' : 'warn',
+        title: 'Pesquisa formal y comunicación / audición',
+        items: [
+          'Administrar prueba formal estandarizada de pesquisa: PRUNAPE (0–5 años) o IODI (según disponibilidad local).',
+          (langNo || hearRisk) ? 'Evaluación auditiva objetiva (OEA / potenciales evocados auditivos de tronco según edad) + interconsulta con Fonoaudiología.' : 'Verificar que las OEA neonatales estén registradas y normales.',
+          (s1 && s1.age.effMonths >= 16 && s1.age.effMonths <= 30) || teaRisk || socialNo
+            ? 'Aplicar M-CHAT-R/F (16–30 m) o derivación a equipo interdisciplinario de desarrollo / TEA si hay signos socio-comunicativos.' : 'Vigilar contacto visual, respuesta al nombre y atención conjunta en cada control.'
+        ]
+      });
+    }
+    if (motorNo || s3.warnList.length) {
+      groups.push({
+        cls: 'warn',
+        title: 'Área motora / integración de reflejos',
+        items: [
+          'Evaluación de tono, fuerza, simetría, caderas y columna; derivar a Estimulación Temprana / Kinesiología Infantil si persiste retraso motor.'
+        ]
+      });
+    }
+    if (visRisk) {
+      groups.push({
+        cls: 'warn',
+        title: 'Evaluación visual',
+        items: ['Derivación a Oftalmología Pediátrica (urgente si reflejo rojo ausente o leucocoria).']
+      });
+    }
+    if (schoolRisk) {
+      groups.push({
+        cls: 'warn',
+        title: 'Desempeño escolar / atencional (> 5 años)',
+        items: ['Solicitar informe escolar + evaluación psicopedagógica / fonoaudiológica / neuropediátrica según el área afectada; descartar déficit visual o auditivo.']
+      });
+    }
+
+    if (groups.length) {
+      $('studiesOut').innerHTML = groups.map(g =>
+        `<div class="study-group ${g.cls}"><h4>${esc(g.title)}</h4><ul>${g.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`
+      ).join('');
+    } else {
+      $('studiesOut').innerHTML = '<div class="alert ok"><strong>Sin estudios ni derivaciones indicadas en este momento.</strong> Continuar con controles pediátricos periódicos, lectura compartida, juego libre y límites de pantallas (evitar &lt; 18–24 m salvo videollamada).</div>';
+    }
+  }
+
+  function calculateAll() {
+    if ($('dob').value && $('visitDate').value) {
+      evalStep1(false);
+    }
+    evalStep2(false);
+    evalStep3(false);
+    renderVerdict();
+    syncVisibility();
+    scrollToEl('step5');
+  }
+
+  // ---- EVENTOS ----
+  $('isPremature').addEventListener('change', () => {
+    $('gaWrap').classList.toggle('hidden', !$('isPremature').checked);
+  });
+  $('manualBracket').addEventListener('change', () => {
+    renderMilestones(Number($('manualBracket').value));
+  });
+  $('chkShowAllRef').addEventListener('change', renderReflexes);
+
+  $('btnAllMilestonesYes').addEventListener('click', () => {
+    $('milestonesContainer').querySelectorAll('select[data-ms]').forEach(sel => {
+      sel.value = 'si';
+      sel.className = 'val-si';
+      state.msAnswers[sel.dataset.ms] = 'si';
+    });
+  });
+  $('btnAllReflexOk').addEventListener('click', () => {
+    $('reflexContainer').querySelectorAll('select[data-ref]').forEach(sel => {
+      sel.value = 'ok';
+      state.refAnswers[sel.dataset.ref] = 'ok';
+      const tr = sel.closest('tr');
+      tr.classList.remove('ref-bad', 'ref-warn');
+    });
+  });
+
+  $('btnEval1').addEventListener('click', () => evalStep1(true));
+  $('btnEval2').addEventListener('click', () => evalStep2(true));
+  $('btnEval3').addEventListener('click', () => evalStep3(true));
+  $('btnEval4').addEventListener('click', () => {
+    state.unlocked = 5;
+    renderVerdict();
+    syncVisibility();
+    scrollToEl('step5');
+  });
+  $('btnCalcAllTop').addEventListener('click', calculateAll);
+
+  $('btnToggleAll').addEventListener('click', () => {
+    state.mode = state.mode === 'guided' ? 'all' : 'guided';
+    if (state.mode === 'all') {
+      if ($('dob').value && $('visitDate').value) evalStep1(false);
+      else { renderMilestones(state.currentBracketKey); renderReflexes(); }
+    }
+    syncVisibility();
+  });
+  $('btnShowAllFromResult').addEventListener('click', () => {
+    state.mode = 'all';
+    syncVisibility();
+    scrollToEl('step1');
+  });
+
+  document.querySelectorAll('.step-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      if (pill.classList.contains('locked')) return;
+      scrollToEl(pill.dataset.target);
+    });
+  });
+
+  $('btnResetAll').addEventListener('click', () => {
+    document.querySelectorAll('input').forEach(el => {
+      if (el.type === 'checkbox') el.checked = false;
+      else if (el.id === 'visitDate') el.value = todayStr();
+      else el.value = '';
+    });
+    $('sex').value = 'M';
+    $('gaWrap').classList.add('hidden');
+    $('step1Msg').innerHTML = '';
+    ['step1Out','step2Out','step3Out'].forEach(id => { $(id).classList.add('hidden'); $(id).innerHTML = ''; });
+    $('verdictOut').innerHTML = '';
+    $('domainTableWrap').innerHTML = '';
+    $('studiesOut').innerHTML = '';
+    $('mchatBox').classList.add('hidden');
+    state.mode = 'guided';
+    state.unlocked = 1;
+    state.s1 = null; state.s2 = null; state.s3 = null;
+    state.currentBracketKey = 0;
+    state.msAnswers = {};
+    state.refAnswers = {};
+    state.stepStatus = { 1: 'active', 2: 'locked', 3: 'locked', 4: 'locked', 5: 'locked' };
+    setTag('tag1', '', 'Inicio'); setTag('tag2', '', 'Pendiente');
+    setTag('tag3', '', 'Pendiente'); setTag('tag4', '', 'Pendiente'); setTag('tag5', '', 'Resultado');
+    renderMilestones(0);
+    renderReflexes();
+    syncVisibility();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  renderMilestones(0);
+  renderReflexes();
+  syncVisibility();
+})();
+</script>
+</body>
+</html>

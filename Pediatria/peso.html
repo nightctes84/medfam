@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control Pediátrico — Peso e IMC (Algoritmo Guiado)</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --border: #d7dfe7;
+      --text: #1c2733;
+      --muted: #5a6b7b;
+      --accent: #0f5c8f;
+      --accent-dark: #0b4770;
+      --accent-soft: #e8f2f9;
+      --ok-bg: #e7f6ec;
+      --ok-bd: #9fd3b0;
+      --ok-tx: #175c31;
+      --ok-bar: #2e854e;
+      --warn-bg: #fff5df;
+      --warn-bd: #ebd088;
+      --warn-tx: #7a5200;
+      --warn-bar: #c78d00;
+      --bad-bg: #fdeaea;
+      --bad-bd: #e7a8a4;
+      --bad-tx: #8c1d18;
+      --bad-bar: #c4312b;
+      --bmi-bg: #f4f8fb;
+      --bmi-bd: #9ec3dc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.42;
+    }
+    header {
+      background: var(--accent);
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    header small { opacity: 0.92; font-size: 12px; display: block; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-header {
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.65);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-header:hover { background: rgba(255,255,255,0.24); }
+    .btn-header.active { background: #fff; color: var(--accent); border-color: #fff; }
+    main {
+      max-width: 1120px;
+      margin: 14px auto;
+      padding: 0 14px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .hidden { display: none !important; }
+
+    /* Observación superior sobre uso de IMC */
+    .imc-notice {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-bd);
+      border-left: 5px solid var(--warn-bar);
+      border-radius: 6px;
+      padding: 11px 14px;
+      font-size: 12.8px;
+      color: #4f3600;
+    }
+    .imc-notice strong.title {
+      display: block;
+      font-size: 13px;
+      color: var(--warn-tx);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+    .imc-notice ul {
+      margin: 4px 0 0;
+      padding-left: 18px;
+    }
+    .imc-notice li { margin-bottom: 3px; }
+
+    /* Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+    }
+    @media (max-width: 720px) {
+      .stepper { grid-template-columns: repeat(2, 1fr); }
+    }
+    .step-pill {
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 7px 8px;
+      font-size: 12px;
+      background: #f5f7fa;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      text-align: left;
+    }
+    .step-pill .n {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #d7dfe7;
+      color: #495a6a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+    .step-pill.locked { opacity: 0.55; cursor: not-allowed; }
+    .step-pill.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .step-pill.active .n { background: var(--accent); color: #fff; }
+    .step-pill.ok { border-color: var(--ok-bd); background: var(--ok-bg); color: var(--ok-tx); }
+    .step-pill.ok .n { background: var(--ok-bar); color: #fff; }
+    .step-pill.warn { border-color: var(--warn-bd); background: var(--warn-bg); color: var(--warn-tx); }
+    .step-pill.warn .n { background: var(--warn-bar); color: #fff; }
+    .step-pill.bad { border-color: var(--bad-bd); background: var(--bad-bg); color: var(--bad-tx); }
+    .step-pill.bad .n { background: var(--bad-bar); color: #fff; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 15px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 7px;
+      margin-bottom: 12px;
+    }
+    .card-head h2 {
+      margin: 0;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--accent);
+    }
+    .step-tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: #eef2f6;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .step-tag.ok { background: var(--ok-bg); color: var(--ok-tx); }
+    .step-tag.warn { background: var(--warn-bg); color: var(--warn-tx); }
+    .step-tag.bad { background: var(--bad-bg); color: var(--bad-tx); }
+    h3 {
+      margin: 12px 0 6px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 12px;
+      color: var(--muted);
+      gap: 3px;
+    }
+    input, select {
+      font: inherit;
+      font-size: 13px;
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      background: #fff;
+    }
+    .inline-check {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text);
+    }
+    .prem-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 8px;
+      padding: 7px 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+    .prem-row input[type="number"] { width: 100px; padding: 4px 7px; }
+    details.override {
+      margin-top: 8px;
+      padding: 7px 10px;
+      background: var(--bmi-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 12.5px;
+    }
+    details.override summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    details.override .grid { margin-top: 8px; }
+
+    .checks {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: 7px;
+      margin-top: 6px;
+    }
+    .check-item {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.8px;
+      color: var(--text);
+      padding: 5px 8px;
+      border: 1px solid #e6ecf1;
+      border-radius: 4px;
+      background: #fafcfd;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button {
+      font: inherit;
+      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: 5px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    button:hover { background: var(--accent-dark); }
+    button.btn-primary { padding: 9px 20px; font-weight: 600; }
+    button.secondary { background: #fff; color: var(--accent); }
+    button.secondary:hover { background: var(--accent-soft); }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .metric {
+      background: var(--accent-soft);
+      border: 1px solid #cce0ef;
+      border-radius: 4px;
+      padding: 8px 10px;
+    }
+    .metric.ok { background: var(--ok-bg); border-color: var(--ok-bd); }
+    .metric.warn { background: var(--warn-bg); border-color: var(--warn-bd); }
+    .metric.bad { background: var(--bad-bg); border-color: var(--bad-bd); }
+    .metric.neutral { background: #f3f6f9; border-color: var(--border); }
+    .metric .k { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .metric .v { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .metric .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .metric .badge {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.75);
+      border: 1px solid rgba(0,0,0,0.08);
+    }
+
+    .alerts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .alert {
+      padding: 8px 11px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      border-left: 4px solid transparent;
+    }
+    .alert.ok { background: var(--ok-bg); color: var(--ok-tx); border-color: var(--ok-bar); }
+    .alert.warn { background: var(--warn-bg); color: var(--warn-tx); border-color: var(--warn-bar); }
+    .alert.bad { background: var(--bad-bg); color: var(--bad-tx); border-color: var(--bad-bar); }
+    .alert.info { background: var(--accent-soft); color: #0e466c; border-color: var(--accent); }
+    .hint { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; }
+    th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    th { background: #eef4f8; font-weight: 600; }
+    .chip {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .chip.ok { background: var(--ok-bg); color: var(--ok-tx); border: 1px solid var(--ok-bd); }
+    .chip.warn { background: var(--warn-bg); color: var(--warn-tx); border: 1px solid var(--warn-bd); }
+    .chip.bad { background: var(--bad-bg); color: var(--bad-tx); border: 1px solid var(--bad-bd); }
+    .chip.neutral { background: #eef2f6; color: var(--muted); border: 1px solid var(--border); }
+
+    .verdict-box {
+      padding: 14px 16px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      border-left: 6px solid var(--accent);
+      background: #f8fafc;
+    }
+    .verdict-box.ok { background: var(--ok-bg); border-color: var(--ok-bd); border-left-color: var(--ok-bar); color: var(--ok-tx); }
+    .verdict-box.warn { background: var(--warn-bg); border-color: var(--warn-bd); border-left-color: var(--warn-bar); color: var(--warn-tx); }
+    .verdict-box.bad { background: var(--bad-bg); border-color: var(--bad-bd); border-left-color: var(--bad-bar); color: var(--bad-tx); }
+    .verdict-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; opacity: 0.85; }
+    .verdict-title { font-size: 18px; font-weight: 700; margin: 3px 0 5px; }
+    .verdict-sub { font-size: 13px; margin: 0; }
+    .reasons-list { margin: 8px 0 0; padding-left: 19px; font-size: 13px; }
+    .reasons-list li { margin-bottom: 4px; }
+
+    .study-group {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 4px;
+      padding: 9px 11px;
+      margin-top: 8px;
+      background: #fbfcfd;
+    }
+    .study-group.bad { border-left-color: var(--bad-bar); background: #fff9f9; }
+    .study-group.warn { border-left-color: var(--warn-bar); background: #fffdf5; }
+    .study-group h4 { margin: 0 0 5px; font-size: 13px; color: var(--text); }
+    .study-group ul { margin: 0; padding-left: 18px; font-size: 12.5px; }
+    .study-group li { margin-bottom: 3px; }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; }
+      .card, .imc-notice { break-inside: avoid; border-color: #ccc; }
+      .hidden { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Control Pediátrico — Evaluación de Peso e IMC</h1>
+    <small>Algoritmo guiado · 0 a 18 años (detalle mensual 0–18 meses) · Ref. LMS OMS 2006/2007 aprox.</small>
+  </div>
+  <div class="header-actions no-print">
+    <button type="button" id="btnToggleAll" class="btn-header">Mostrar todas las herramientas</button>
+    <button type="button" id="btnResetAll" class="btn-header">Limpiar todo</button>
+  </div>
+</header>
+
+<main>
+  <!-- OBSERVACIÓN FIJA: CUÁNDO SE OCUPA IMC -->
+  <section class="imc-notice" role="note">
+    <strong class="title">Observación clínica — ¿Cuándo se ocupa el IMC en pediatría?</strong>
+    <ul>
+      <li><strong>Menores de 24 meses (incluye 0 a 18 meses):</strong> el IMC no suele utilizarse como indicador principal aislado. La OMS y la SAP priorizan <strong>Peso/Edad</strong>, <strong>Longitud/Edad</strong> y <strong>Peso/Longitud</strong> (con edad corregida si hubo prematurez). El IMC/Edad se muestra solo como referencia complementaria.</li>
+      <li><strong>De 2 a 5 años (OMS 2006):</strong> el <strong>IMC/Edad</strong> pasa a ser indicador principal. Sus puntos de corte son: <em>riesgo de sobrepeso</em> <strong>&gt; +1 a +2 DE</strong>, <em>sobrepeso</em> <strong>&gt; +2 a +3 DE</strong>, <em>obesidad</em> <strong>&gt; +3 DE</strong>; <em>emaciación</em> <strong>&lt; −2 DE</strong>.</li>
+      <li><strong>De 5 a 18 años (OMS 2007, hasta 19 a):</strong> el <strong>IMC/Edad</strong> es el indicador de elección (Peso/Edad solo se recomienda hasta los <strong>10 años</strong> por la variabilidad puberal). Puntos de corte: <em>sobrepeso</em> <strong>&gt; +1 a +2 DE</strong> (~P85–P97), <em>obesidad</em> <strong>&gt; +2 DE</strong> (~&gt; P97); <em>delgadez</em> <strong>&lt; −2 DE</strong>.</li>
+      <li><strong>Alcance de las tablas:</strong> las curvas integradas son parámetros <strong>LMS aproximados</strong> basados en OMS 2006/2007 (detalle mes a mes de 0 a 18 meses y continuidad hasta 18 años). Confirmar valores limítrofes con tablas oficiales SAP / OMS.</li>
+    </ul>
+  </section>
+
+  <!-- BARRA DE PROGRESO -->
+  <nav class="stepper no-print" id="stepper">
+    <button type="button" class="step-pill active" data-target="step1"><span class="n">1</span>Datos iniciales</button>
+    <button type="button" class="step-pill locked" data-target="step2"><span class="n">2</span>Control previo</button>
+    <button type="button" class="step-pill locked" data-target="step3"><span class="n">3</span>Factores clínicos</button>
+    <button type="button" class="step-pill locked" data-target="step4"><span class="n">4</span>Examen y estudios</button>
+    <button type="button" class="step-pill locked" data-target="step5"><span class="n">5</span>Dictamen final</button>
+  </nav>
+
+  <!-- PASO 1: DATOS INICIALES -->
+  <section id="step1" class="card">
+    <div class="card-head">
+      <h2>Paso 1 — Peso, Talla, Fechas e Índices</h2>
+      <span id="tag1" class="step-tag">Inicio</span>
+    </div>
+    <div class="grid">
+      <label>Sexo biológico
+        <select id="sex">
+          <option value="M">Masculino</option>
+          <option value="F">Femenino</option>
+        </select>
+      </label>
+      <label>Fecha de nacimiento *
+        <input id="dob" type="date" />
+      </label>
+      <label>Fecha de consulta *
+        <input id="visitDate" type="date" />
+      </label>
+      <label>Peso actual (kg) *
+        <input id="weight" type="number" step="0.01" min="0.5" max="200" placeholder="Ej. 8.70" />
+      </label>
+      <label>Talla / Longitud actual (cm)
+        <input id="height" type="number" step="0.1" min="30" max="220" placeholder="Necesaria para P/L e IMC" />
+      </label>
+      <label>Tipo de medición de talla
+        <select id="measureMode">
+          <option value="auto">Automático (&lt;24 m acost. / ≥24 m parada)</option>
+          <option value="length">Talla acostada (longitud supina)</option>
+          <option value="height">Talla parada (de pie)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="prem-row">
+      <label class="inline-check">
+        <input type="checkbox" id="isPremature" />
+        ¿Prematurez (&lt; 37 sem)?
+      </label>
+      <div id="gaWrap" class="hidden" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);">
+        <span>Edad gestacional (sem):</span>
+        <input id="gaWeeks" type="number" step="0.5" min="23" max="36.9" placeholder="Ej. 32" />
+        <span>(corrige edad en &lt; 24 m)</span>
+      </div>
+    </div>
+
+    <details class="override no-print">
+      <summary>Opcional: sobrescribir con puntaje Z exacto de tabla oficial (SAP / OMS)</summary>
+      <div class="grid">
+        <label>Z Peso/Edad manual
+          <input id="ovZPE" type="number" step="0.01" min="-8" max="8" placeholder="Opcional" />
+        </label>
+        <label>Z Peso/Longitud manual (&lt;24 m)
+          <input id="ovZPL" type="number" step="0.01" min="-8" max="8" placeholder="Opcional" />
+        </label>
+        <label>Z IMC/Edad manual
+          <input id="ovZBMI" type="number" step="0.01" min="-8" max="8" placeholder="Opcional" />
+        </label>
+      </div>
+    </details>
+
+    <div class="btn-row no-print">
+      <button type="button" id="btnEval1" class="btn-primary">Evaluar Paso 1</button>
+      <button type="button" id="btnCalcAllTop" class="secondary hidden">Calcular todo</button>
+    </div>
+
+    <div id="step1Msg"></div>
+    <div id="step1Out" class="hidden"></div>
+  </section>
+
+  <!-- PASO 2: CONTROL PREVIO Y GANANCIA PONDERAL -->
+  <section id="step2" class="card hidden">
+    <div class="card-head">
+      <h2>Paso 2 — Control Previo y Velocidad Ponderal</h2>
+      <span id="tag2" class="step-tag">Desbloqueado</span>
+    </div>
+    <p class="hint" style="margin-top:0;">Cargá fecha previa y peso previo (kg) para calcular ganancia en <strong>g/día</strong> (clave en 0–18 meses) o <strong>kg/año</strong> y cambio de carril (ΔZ). Si solo tenés percentilo previo, indicalo abajo.</p>
+    <div class="grid">
+      <label>Fecha del control previo
+        <input id="prevDate" type="date" />
+      </label>
+      <label>Peso previo (kg)
+        <input id="prevWeight" type="number" step="0.01" min="0.5" max="200" placeholder="Recomendado" />
+      </label>
+      <label>Percentilo previo (0,1–99,9, opc.)
+        <input id="prevPct" type="number" step="0.1" min="0.1" max="99.9" list="pctList" placeholder="Ej. 25" />
+        <datalist id="pctList">
+          <option value="1"></option><option value="3"></option><option value="5"></option>
+          <option value="10"></option><option value="15"></option><option value="25"></option>
+          <option value="50"></option><option value="75"></option><option value="85"></option>
+          <option value="90"></option><option value="97"></option>
+        </datalist>
+      </label>
+      <label>Indicador del percentilo previo
+        <select id="prevPctType">
+          <option value="PE">Peso/Edad</option>
+          <option value="BMI">IMC/Edad</option>
+        </select>
+      </label>
+    </div>
+    <div class="btn-row no-print">
+      <button type="button" id="btnEval2" class="btn-primary">Evaluar Paso 2 y continuar</button>
+      <button type="button" id="btnSkip2" class="secondary">Sin control previo → Ir al Paso 3</button>
+    </div>
+    <div id="step2Out" class="hidden"></div>
+  </section>
+
+  <!-- PASO 3: ANTECEDENTES Y FACTORES CLÍNICOS -->
+  <section id="step3" class="card hidden">
+    <div class="card-head">
+      <h2>Paso 3 — Antecedentes, Alimentación y Factores de Riesgo</h2>
+      <span id="tag3" class="step-tag">Desbloqueado</span>
+    </div>
+    <h3>Orientados a bajo peso / emaciación / fallo de medro</h3>
+    <div class="checks" id="lowChecks">
+      <label class="check-item"><input type="checkbox" value="Ingesta insuficiente o dificultades de lactancia" /> Ingesta insuficiente / dificultades de lactancia</label>
+      <label class="check-item"><input type="checkbox" value="Vómitos, diarrea crónica o sospecha celíaca" /> Vómitos, diarrea crónica / sospecha celíaca</label>
+      <label class="check-item"><input type="checkbox" id="chkLowPrem" value="Prematurez o PEG/RCIU" /> Prematurez o PEG / RCIU</label>
+      <label class="check-item"><input type="checkbox" value="Infecciones recurrentes o fiebre persistente" /> Infecciones recurrentes / fiebre</label>
+      <label class="check-item"><input type="checkbox" value="Enfermedad crónica o vulnerabilidad alimentaria" /> Enfermedad crónica / déficit psicosocial</label>
+    </div>
+
+    <h3>Orientados a exceso de peso / riesgo cardiometabólico</h3>
+    <div class="checks" id="highChecks">
+      <label class="check-item"><input type="checkbox" value="Sobrealimentación con fórmula / azúcares o ultraprocesados" /> Fórmula hiperconcentrada / azúcares / ultraprocesados</label>
+      <label class="check-item"><input type="checkbox" value="Antecedentes familiares DM2, obesidad, HTA o dislipemia" /> AF de DM2, obesidad, HTA o dislipemia</label>
+      <label class="check-item"><input type="checkbox" value="Sedentarismo o alto tiempo de pantallas" /> Sedentarismo / exceso de pantallas</label>
+      <label class="check-item"><input type="checkbox" value="Ronquidos / sospecha de apneas del sueño" /> Ronquidos / sospecha de apneas</label>
+      <label class="check-item"><input type="checkbox" value="Obesidad precoz grave (<5 a) o uso de corticoides" /> Obesidad precoz (&lt; 5 a) / corticoides</label>
+    </div>
+
+    <div class="btn-row no-print">
+      <button type="button" id="btnEval3" class="btn-primary">Continuar al Paso 4</button>
+    </div>
+  </section>
+
+  <!-- PASO 4: EXAMEN FÍSICO, SIGNOS DE ALARMA Y ESTUDIOS PREVIOS -->
+  <section id="step4" class="card hidden">
+    <div class="card-head">
+      <h2>Paso 4 — Examen Físico, Signos de Alarma y Checklist</h2>
+      <span id="tag4" class="step-tag">Desbloqueado</span>
+    </div>
+    <div class="grid" style="max-width:520px;margin-bottom:8px;">
+      <label>Perímetro cefálico (cm, opc. &lt;24 m)
+        <input id="headCirc" type="number" step="0.1" min="25" max="60" placeholder="Contexto clínico" />
+      </label>
+      <label>Perímetro de cintura (cm, opc. ≥5 a)
+        <input id="waist" type="number" step="0.1" min="35" max="150" placeholder="Riesgo abdominal" />
+      </label>
+    </div>
+    <h3>Signos físicos de alarma</h3>
+    <div class="checks" id="examChecks">
+      <label class="check-item"><input type="checkbox" value="Deshidratación, edemas o compromiso del sensorio" /> Deshidratación, edemas o letargia</label>
+      <label class="check-item"><input type="checkbox" value="Palidez, distensión abdominal o signos carenciales" /> Palidez / distensión abdominal / caquexia</label>
+      <label class="check-item"><input type="checkbox" value="Acantosis nigricans" /> Acantosis nigricans</label>
+      <label class="check-item"><input type="checkbox" value="Tensión arterial elevada para edad/sexo/talla" /> TA elevada (≥ P90–P95 con manguito adecuado)</label>
+      <label class="check-item"><input type="checkbox" value="Dismorfias o retraso del neurodesarrollo" /> Dismorfias / retraso del neurodesarrollo</label>
+      <label class="check-item"><input type="checkbox" value="Hepatomegalia o estigmas de hipercortisolismo" /> Hepatomegalia / signos de Cushing</label>
+    </div>
+    <h3>Estudios ya realizados / solicitados (registro rápido opcional)</h3>
+    <div class="checks" id="labDoneChecks">
+      <label class="check-item"><input type="checkbox" value="Hemograma + perfil férrico" /> Hemograma / perfil férrico</label>
+      <label class="check-item"><input type="checkbox" value="Glucemia / perfil lipídico / hepatograma" /> Glucemia / lípidos / hepatograma</label>
+      <label class="check-item"><input type="checkbox" value="TSH y T4 libre" /> TSH y T4 libre</label>
+      <label class="check-item"><input type="checkbox" value="Serología celíaca" /> Serología celíaca</label>
+      <label class="check-item"><input type="checkbox" value="Orina completa / urocultivo" /> Orina completa / urocultivo</label>
+      <label class="check-item"><input type="checkbox" value="Coproparasitológico" /> Coproparasitológico</label>
+    </div>
+    <div class="btn-row no-print">
+      <button type="button" id="btnEval4" class="btn-primary">Ver dictamen final y estudios</button>
+    </div>
+  </section>
+
+  <!-- PASO 5: DICTAMEN FINAL -->
+  <section id="step5" class="card hidden">
+    <div class="card-head">
+      <h2>Paso 5 — Dictamen Final y Conducta Sugerida</h2>
+      <span id="tag5" class="step-tag">Resultado</span>
+    </div>
+    <div id="verdictOut"></div>
+    <h3>Resumen de indicadores antropométricos</h3>
+    <div class="table-wrap" id="summaryTableWrap"></div>
+    <h3>Estudios y acciones sugeridas según hallazgos</h3>
+    <div id="studiesOut"></div>
+    <div class="btn-row no-print">
+      <button type="button" class="secondary" onclick="window.print()">Imprimir ficha</button>
+      <button type="button" id="btnShowAllFromResult" class="secondary">Revisar todos los pasos abiertos</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // Parámetros LMS aproximados basados en OMS 2006 (0-60 m, con detalle mensual 0-18 m)
+  // y OMS 2007 (5-19 a). Formato: [x, L, M, S].
+  // Verificar casos limítrofes contra tablas oficiales de la SAP / OMS.
+  const WA_LMS = {
+    M: [
+      [0,0.3487,3.35,0.146],[1,0.23,4.5,0.133],[2,0.19,5.6,0.123],[3,0.17,6.4,0.118],
+      [4,0.15,7.0,0.115],[5,0.13,7.5,0.113],[6,0.12,7.9,0.112],[7,0.11,8.3,0.111],
+      [8,0.10,8.6,0.111],[9,0.09,8.9,0.110],[10,0.08,9.2,0.110],[11,0.07,9.4,0.110],
+      [12,0.06,9.6,0.110],[13,0.05,9.9,0.111],[14,0.04,10.1,0.111],[15,0.03,10.3,0.112],
+      [16,0.02,10.5,0.112],[17,0.01,10.7,0.113],[18,0.00,10.9,0.113],
+      [24,-0.04,12.2,0.117],[36,-0.10,14.3,0.123],[48,-0.15,16.3,0.129],[60,-0.20,18.3,0.137],
+      [72,-0.28,20.5,0.140],[84,-0.35,22.9,0.145],[96,-0.42,25.4,0.150],[108,-0.48,28.1,0.155],
+      [120,-0.52,31.2,0.160]
+    ],
+    F: [
+      [0,0.3809,3.23,0.142],[1,0.25,4.2,0.133],[2,0.19,5.1,0.128],[3,0.15,5.8,0.125],
+      [4,0.12,6.4,0.123],[5,0.10,6.9,0.122],[6,0.08,7.3,0.121],[7,0.06,7.6,0.120],
+      [8,0.04,7.9,0.120],[9,0.02,8.2,0.120],[10,0.00,8.5,0.120],[11,-0.02,8.7,0.120],
+      [12,-0.04,8.9,0.120],[13,-0.05,9.2,0.121],[14,-0.07,9.4,0.121],[15,-0.08,9.6,0.122],
+      [16,-0.09,9.8,0.122],[17,-0.10,10.0,0.123],[18,-0.11,10.2,0.124],
+      [24,-0.16,11.5,0.128],[36,-0.24,13.9,0.135],[48,-0.32,16.1,0.143],[60,-0.38,18.2,0.150],
+      [72,-0.45,20.2,0.154],[84,-0.50,22.4,0.159],[96,-0.55,25.0,0.164],[108,-0.58,28.2,0.168],
+      [120,-0.60,31.9,0.172]
+    ]
+  };
+
+  const BMI_LMS = {
+    M: [
+      [0,-0.30,13.4,0.092],[1,-0.30,14.9,0.088],[2,-0.30,16.3,0.086],[3,-0.25,16.9,0.085],
+      [4,-0.20,17.2,0.084],[5,-0.15,17.3,0.083],[6,-0.15,17.3,0.082],[7,-0.15,17.3,0.082],
+      [8,-0.15,17.3,0.081],[9,-0.15,17.2,0.081],[10,-0.15,17.0,0.081],[11,-0.15,16.9,0.081],
+      [12,-0.15,16.8,0.081],[13,-0.15,16.7,0.081],[14,-0.15,16.6,0.081],[15,-0.15,16.4,0.081],
+      [16,-0.15,16.3,0.081],[17,-0.15,16.2,0.081],[18,-0.15,16.1,0.081],
+      [24,-0.20,16.0,0.082],[36,-0.35,15.6,0.083],[48,-0.50,15.3,0.085],[60,-0.65,15.2,0.089],
+      [72,-0.78,15.3,0.092],[84,-0.88,15.5,0.096],[96,-0.96,15.7,0.100],[108,-1.03,16.0,0.104],
+      [120,-1.08,16.4,0.109],[132,-1.10,16.9,0.112],[144,-1.08,17.5,0.115],[156,-1.04,18.2,0.116],
+      [168,-0.98,19.0,0.116],[180,-0.91,19.8,0.115],[192,-0.84,20.5,0.114],[204,-0.78,21.1,0.113],
+      [216,-0.72,21.7,0.112],[228,-0.68,22.2,0.111]
+    ],
+    F: [
+      [0,-0.20,13.3,0.092],[1,-0.20,14.6,0.088],[2,-0.15,15.8,0.087],[3,-0.15,16.4,0.087],
+      [4,-0.15,16.7,0.086],[5,-0.15,16.8,0.086],[6,-0.15,16.9,0.086],[7,-0.15,16.9,0.086],
+      [8,-0.15,16.8,0.086],[9,-0.15,16.7,0.086],[10,-0.15,16.6,0.086],[11,-0.15,16.5,0.086],
+      [12,-0.15,16.4,0.086],[13,-0.15,16.2,0.086],[14,-0.15,16.1,0.086],[15,-0.15,16.0,0.086],
+      [16,-0.15,15.9,0.086],[17,-0.15,15.8,0.086],[18,-0.15,15.7,0.086],
+      [24,-0.20,15.7,0.087],[36,-0.35,15.4,0.089],[48,-0.45,15.3,0.092],[60,-0.58,15.2,0.096],
+      [72,-0.70,15.3,0.100],[84,-0.80,15.4,0.105],[96,-0.88,15.7,0.110],[108,-0.92,16.1,0.114],
+      [120,-0.94,16.6,0.118],[132,-0.92,17.2,0.120],[144,-0.88,18.0,0.122],[156,-0.82,18.8,0.122],
+      [168,-0.76,19.6,0.121],[180,-0.70,20.2,0.120],[192,-0.64,20.7,0.119],[204,-0.58,21.0,0.118],
+      [216,-0.52,21.3,0.117],[228,-0.48,21.4,0.116]
+    ]
+  };
+
+  // Peso para la longitud (45–110 cm), WHO 2006 [cm, L, M, S]
+  const WL_LMS = {
+    M: [
+      [45,-0.35,2.4,0.092],[50,-0.35,3.3,0.090],[55,-0.35,4.5,0.087],[60,-0.35,5.9,0.084],
+      [65,-0.35,7.2,0.082],[70,-0.35,8.4,0.081],[75,-0.35,9.6,0.080],[80,-0.35,10.6,0.080],
+      [85,-0.35,11.7,0.080],[90,-0.35,12.8,0.081],[95,-0.35,13.9,0.082],[100,-0.35,15.2,0.083],
+      [105,-0.35,16.6,0.085],[110,-0.35,18.2,0.088]
+    ],
+    F: [
+      [45,-0.35,2.5,0.093],[50,-0.35,3.4,0.090],[55,-0.35,4.5,0.089],[60,-0.35,5.8,0.088],
+      [65,-0.35,7.0,0.087],[70,-0.35,8.1,0.086],[75,-0.35,9.1,0.086],[80,-0.35,10.1,0.086],
+      [85,-0.35,11.2,0.086],[90,-0.35,12.4,0.087],[95,-0.35,13.7,0.088],[100,-0.35,15.0,0.090],
+      [105,-0.35,16.5,0.093],[110,-0.35,18.2,0.096]
+    ]
+  };
+
+  // Talla/Longitud para edad (control cruzado): [edad_meses, M, S] (L=1)
+  const H_REF = {
+    M: [
+      [0,49.9,1.89],[3,61.4,2.04],[6,67.6,2.14],[9,72.0,2.26],[12,75.7,2.39],[15,79.1,2.55],[18,82.3,2.71],[23.99,87.8,3.05],
+      [24,87.1,3.05],[36,96.1,3.71],[48,103.3,4.22],[60,110.0,4.60],[72,116.0,4.95],[84,121.7,5.30],
+      [96,127.3,5.65],[108,132.6,6.00],[120,137.8,6.35],[132,143.1,6.75],[144,149.1,7.20],[156,156.0,7.70],
+      [168,163.2,7.85],[180,169.0,7.65],[192,172.9,7.45],[204,175.2,7.35],[216,176.1,7.30],[228,176.5,7.30]
+    ],
+    F: [
+      [0,49.1,1.86],[3,59.8,2.09],[6,65.7,2.22],[9,70.1,2.41],[12,74.0,2.60],[15,77.5,2.77],[18,80.7,2.91],[23.99,86.4,3.16],
+      [24,85.7,3.16],[36,95.1,3.79],[48,102.7,4.29],[60,109.4,4.72],[72,115.1,5.04],[84,120.8,5.39],
+      [96,126.6,5.74],[108,132.5,6.09],[120,138.6,6.45],[132,145.0,6.75],[144,151.2,6.80],[156,156.4,6.78],
+      [168,159.8,6.70],[180,161.7,6.60],[192,162.5,6.55],[204,162.9,6.50],[216,163.1,6.50],[228,163.2,6.50]
+    ]
+  };
+
+  const state = {
+    mode: 'guided',
+    unlocked: 1,
+    s1: null,
+    s2: null,
+    stepStatus: { 1: 'active', 2: 'locked', 3: 'locked', 4: 'locked', 5: 'locked' }
+  };
+
+  const todayStr = () => new Date().toISOString().slice(0, 10);
+  $('visitDate').value = todayStr();
+
+  const esc = str => String(str ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+  const num = id => { const v = parseFloat($(id).value); return Number.isFinite(v) ? v : null; };
+  const fmt = (v, d = 2) => Number.isFinite(v) ? v.toFixed(d) : '—';
+  const fmtSigned = (v, d = 2) => Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(d)}` : '—';
+
+  function normalCDF(z) {
+    const sign = z < 0 ? -1 : 1;
+    const x = Math.abs(z) / Math.SQRT2;
+    const t = 1 / (1 + 0.3275911 * x);
+    const erf = 1 - (((((1.061405429*t - 1.453152027)*t) + 1.421413741)*t - 0.284496736)*t + 0.254829592)*t*Math.exp(-x*x);
+    return 0.5 * (1 + sign * erf);
+  }
+  function invNormalCDF(p) {
+    if (!Number.isFinite(p) || p <= 0 || p >= 1) return null;
+    let lo = -6, hi = 6;
+    for (let i = 0; i < 60; i++) {
+      const mid = (lo + hi) / 2;
+      if (normalCDF(mid) < p) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  function fmtPct(z) {
+    if (!Number.isFinite(z)) return { short: '—', band: '—', pct: null };
+    const p = normalCDF(z) * 100;
+    const short = p < 0.1 ? '< P0,1' : p > 99.9 ? '> P99,9' : `P${p.toFixed(1)}`;
+    const band = p < 3 ? '< P3' : p < 10 ? 'P3–P10' : p < 25 ? 'P10–P25' : p <= 75 ? 'P25–P75' :
+      p < 85 ? 'P75–P85' : p <= 97 ? 'P85–P97' : '> P97';
+    return { short, band, pct: p };
+  }
+
+  function interpLMS(arr, x) {
+    if (!Number.isFinite(x)) return null;
+    if (x < arr[0][0] || x > arr[arr.length - 1][0]) return null;
+    for (let i = 0; i < arr.length - 1; i++) {
+      const a = arr[i], b = arr[i + 1];
+      if (x >= a[0] && x <= b[0]) {
+        const f = b[0] === a[0] ? 0 : (x - a[0]) / (b[0] - a[0]);
+        return { L: a[1] + f*(b[1]-a[1]), M: a[2] + f*(b[2]-a[2]), S: a[3] + f*(b[3]-a[3]) };
+      }
+    }
+    const last = arr[arr.length - 1];
+    return { L: last[1], M: last[2], S: last[3] };
+  }
+  function zFromLMS(val, lms) {
+    if (!Number.isFinite(val) || !lms || lms.M <= 0 || lms.S <= 0) return null;
+    if (Math.abs(lms.L) < 1e-6) return Math.log(val / lms.M) / lms.S;
+    return (Math.pow(val / lms.M, lms.L) - 1) / (lms.L * lms.S);
+  }
+  function lookupHeightRef(sex, m) {
+    if (!Number.isFinite(m) || m < 0) return null;
+    const clamped = Math.min(m, 228);
+    const sub = clamped < 24 ? H_REF[sex].filter(r => r[0] <= 23.99) : H_REF[sex].filter(r => r[0] >= 24);
+    const t = Math.min(clamped, sub[sub.length - 1][0]);
+    for (let i = 0; i < sub.length - 1; i++) {
+      const a = sub[i], b = sub[i + 1];
+      if (t >= a[0] && t <= b[0]) {
+        const f = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]);
+        return { m: a[1] + f*(b[1]-a[1]), s: a[2] + f*(b[2]-a[2]) };
+      }
+    }
+    const last = sub[sub.length - 1];
+    return { m: last[1], s: last[2] };
+  }
+
+  function formatDaysAsAge(days) {
+    const c = Math.max(0, days);
+    const y = Math.floor(c / 365.25);
+    const rem = c - y * 365.25;
+    const m = Math.floor(rem / 30.4375);
+    const d = Math.round(rem - m * 30.4375);
+    return `${y} a ${m} m ${d} d`;
+  }
+  function calcAge(dobStr, dateStr, gaWeeks = null) {
+    if (!dobStr || !dateStr) return null;
+    const dob = new Date(dobStr + 'T00:00:00');
+    const dt = new Date(dateStr + 'T00:00:00');
+    if (isNaN(dob) || isNaN(dt) || dt < dob) return null;
+    const days = (dt - dob) / 86400000;
+    let y = dt.getFullYear() - dob.getFullYear();
+    let m = dt.getMonth() - dob.getMonth();
+    let d = dt.getDate() - dob.getDate();
+    if (d < 0) { m--; d += new Date(dt.getFullYear(), dt.getMonth(), 0).getDate(); }
+    if (m < 0) { y--; m += 12; }
+    const chronoMonths = (days / 365.25) * 12;
+    let effDays = days, corrected = false;
+    if (gaWeeks !== null && gaWeeks >= 23 && gaWeeks < 37 && chronoMonths < 24) {
+      effDays = Math.max(0, days - (40 - gaWeeks) * 7);
+      corrected = true;
+    }
+    return {
+      chronoDays: days,
+      chronoMonths,
+      chronoLabel: `${y} a ${m} m ${d} d`,
+      effDays,
+      effYears: effDays / 365.25,
+      effMonths: (effDays / 365.25) * 12,
+      effLabel: corrected ? formatDaysAsAge(effDays) : `${y} a ${m} m ${d} d`,
+      corrected
+    };
+  }
+
+  function classifyPE(z) {
+    if (z === null) return { cls: 'neutral', label: 'No aplica / sin datos' };
+    if (z < -3) return { cls: 'bad', label: 'Bajo peso grave (< −3 DE)' };
+    if (z < -2) return { cls: 'bad', label: 'Bajo peso (−3 a −2 DE)' };
+    if (z < -1) return { cls: 'warn', label: 'Límite bajo (−2 a −1 DE)' };
+    if (z > 2) return { cls: 'neutral', label: 'Alto (no diagnostica sobrepeso; ver P/L o IMC)' };
+    return { cls: 'ok', label: 'Adecuado (−1 a +2 DE)' };
+  }
+
+  function classifyProp(z, ageMonths) {
+    if (z === null) return { cls: 'neutral', label: 'Sin datos' };
+    if (z < -3) return { cls: 'bad', label: ageMonths < 60 ? 'Emaciación grave (< −3 DE)' : 'Delgadez severa (< −3 DE)' };
+    if (z < -2) return { cls: 'bad', label: ageMonths < 60 ? 'Emaciación (−3 a −2 DE)' : 'Delgadez (−3 a −2 DE)' };
+    if (ageMonths < 60) {
+      if (z > 3) return { cls: 'bad', label: 'Obesidad (> +3 DE)' };
+      if (z > 2) return { cls: 'warn', label: 'Sobrepeso (> +2 a +3 DE)' };
+      if (z > 1) return { cls: 'warn', label: 'Riesgo de sobrepeso (> +1 a +2 DE)' };
+      return { cls: 'ok', label: 'Eutrófico (−2 a +1 DE)' };
+    } else {
+      if (z > 2) return { cls: 'bad', label: 'Obesidad (> +2 DE)' };
+      if (z > 1) return { cls: 'warn', label: 'Sobrepeso (> +1 a +2 DE)' };
+      return { cls: 'ok', label: 'Eutrófico (−2 a +1 DE)' };
+    }
+  }
+
+  function getChecked(containerId) {
+    return Array.from(document.querySelectorAll(`#${containerId} input:checked`)).map(el => el.value);
+  }
+  function setTag(id, cls, text) {
+    const el = $(id);
+    el.className = 'step-tag' + (cls ? ' ' + cls : '');
+    el.textContent = text;
+  }
+  function syncVisibility() {
+    for (let i = 1; i <= 5; i++) {
+      $(`step${i}`).classList.toggle('hidden', !(state.mode === 'all' || i <= state.unlocked));
+    }
+    $('btnCalcAllTop').classList.toggle('hidden', state.mode !== 'all');
+    const tb = $('btnToggleAll');
+    tb.textContent = state.mode === 'all' ? 'Volver al modo guiado' : 'Mostrar todas las herramientas';
+    tb.classList.toggle('active', state.mode === 'all');
+    document.querySelectorAll('.step-pill').forEach((pill, idx) => {
+      const n = idx + 1;
+      pill.classList.remove('locked', 'active', 'ok', 'warn', 'bad');
+      if (state.mode !== 'all' && n > state.unlocked) pill.classList.add('locked');
+      else if (state.stepStatus[n] && state.stepStatus[n] !== 'locked') pill.classList.add(state.stepStatus[n]);
+      else pill.classList.add('active');
+    });
+  }
+  function scrollToEl(id) {
+    const el = $(id);
+    if (el && !el.classList.contains('hidden')) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // Rango orientativo g/día para lactantes (0–24 m)
+  function expectedGainLabel(months) {
+    if (months < 3) return '~25–30 g/d';
+    if (months < 6) return '~15–20 g/d';
+    if (months < 9) return '~12–15 g/d';
+    if (months < 12) return '~9–12 g/d';
+    if (months < 18) return '~6–10 g/d';
+    return '~5–8 g/d';
+  }
+  function isLowGainInfant(gPerDay, months) {
+    if (months < 3) return gPerDay < 20;
+    if (months < 6) return gPerDay < 12;
+    if (months < 9) return gPerDay < 8;
+    if (months < 12) return gPerDay < 6;
+    if (months < 18) return gPerDay < 4;
+    return gPerDay < 3;
+  }
+
+  // ---- PASO 1 ----
+  function evalStep1(advance = true) {
+    const sex = $('sex').value;
+    const dobStr = $('dob').value;
+    const visitStr = $('visitDate').value;
+    const weight = num('weight');
+    const rawHeight = num('height');
+    const measureMode = $('measureMode').value;
+    const isPrem = $('isPremature').checked;
+    const gaRaw = isPrem ? num('gaWeeks') : null;
+    const gaValid = (isPrem && gaRaw !== null && gaRaw >= 23 && gaRaw < 37) ? gaRaw : null;
+
+    const missing = [];
+    if (!dobStr) missing.push('fecha de nacimiento');
+    if (!visitStr) missing.push('fecha de consulta');
+    const age = (dobStr && visitStr) ? calcAge(dobStr, visitStr, gaValid) : null;
+    if (dobStr && visitStr && !age) missing.push('fecha de consulta ≥ nacimiento');
+    if (weight === null || weight < 0.5 || weight > 200) missing.push('peso actual válido (0,5–200 kg)');
+
+    if (missing.length) {
+      $('step1Msg').innerHTML = `<div class="alert bad">Completá para continuar: <strong>${esc(missing.join(', '))}</strong>.</div>`;
+      $('step1Out').classList.add('hidden');
+      state.s1 = null;
+      return false;
+    }
+    $('step1Msg').innerHTML = (isPrem && gaRaw !== null && gaValid === null)
+      ? '<div class="alert warn">La edad gestacional para prematurez debe estar entre 23 y 36,9 semanas.</div>' : '';
+    if (isPrem) $('chkLowPrem').checked = true;
+
+    const m = age.effMonths;
+    const isInfant = m < 24;
+    const isUpTo18m = m <= 18.5;
+    const over19 = m > 228;
+
+    let heightUsed = rawHeight, adjustNote = '';
+    if (rawHeight !== null) {
+      if (isInfant && measureMode === 'height') { heightUsed = rawHeight + 0.7; adjustNote = `(+0,7 cm → ${fmt(heightUsed, 1)} cm acost.)`; }
+      else if (!isInfant && measureMode === 'length') { heightUsed = rawHeight - 0.7; adjustNote = `(−0,7 cm → ${fmt(heightUsed, 1)} cm par.)`; }
+    }
+
+    // Peso/Edad (OMS 0–120 m)
+    const ovPE = num('ovZPE');
+    const lmsPE = m <= 120 ? interpLMS(WA_LMS[sex], m) : null;
+    const zPE = ovPE !== null ? ovPE : (lmsPE ? zFromLMS(weight, lmsPE) : null);
+    const pctPE = fmtPct(zPE);
+    const clsPE = classifyPE(zPE);
+
+    // IMC y IMC/Edad (OMS 0–228 m)
+    const bmi = (heightUsed !== null && heightUsed >= 30 && heightUsed <= 220)
+      ? weight / ((heightUsed / 100) ** 2) : null;
+    const ovBMI = num('ovZBMI');
+    const lmsBMI = bmi !== null ? interpLMS(BMI_LMS[sex], Math.min(m, 228)) : null;
+    const zBMI = ovBMI !== null ? ovBMI : (lmsBMI ? zFromLMS(bmi, lmsBMI) : null);
+    const pctBMI = fmtPct(zBMI);
+    const clsBMI = classifyProp(zBMI, Math.min(m, 228));
+
+    // Peso/Longitud (WHO 2006, 45–110 cm, < 24 m)
+    const ovPL = num('ovZPL');
+    const lmsPL = (isInfant && heightUsed !== null) ? interpLMS(WL_LMS[sex], heightUsed) : null;
+    const zPL = ovPL !== null ? ovPL : (lmsPL ? zFromLMS(weight, lmsPL) : null);
+    const pctPL = fmtPct(zPL);
+    const clsPL = classifyProp(zPL, m);
+
+    // Talla/Edad (control cruzado)
+    const hRef = heightUsed !== null ? lookupHeightRef(sex, m) : null;
+    const zTE = (heightUsed !== null && hRef) ? (heightUsed - hRef.m) / hRef.s : null;
+    const pctTE = fmtPct(zTE);
+
+    // Indicador principal según edad
+    const primaryZ = isInfant ? (zPL !== null ? zPL : zPE) : (zBMI !== null ? zBMI : zPE);
+    const primaryLabel = isInfant
+      ? (zPL !== null ? 'Peso/Longitud' : 'Peso/Edad')
+      : (zBMI !== null ? 'IMC/Edad' : 'Peso/Edad');
+
+    const isLowFlag = (zPE !== null && zPE < -2) || (isInfant && zPL !== null && zPL < -2) || (zBMI !== null && zBMI < -2);
+    const isSevereLow = (zPE !== null && zPE < -3) || (isInfant && zPL !== null && zPL < -3) || (zBMI !== null && zBMI < -3);
+    const isBorderLow = !isLowFlag && ((zPE !== null && zPE < -1) || (isInfant && zPL !== null && zPL < -1.5) || (zBMI !== null && zBMI < -1.5));
+
+    const isHighSevere = (isInfant && zPL !== null && zPL > 3) || (zBMI !== null && ((m < 60 && zBMI > 3) || (m >= 60 && zBMI > 2)));
+    const isHighMod = !isHighSevere && ((isInfant && zPL !== null && zPL > 2) || (zBMI !== null && ((m < 60 && zBMI > 2) || (m >= 60 && zBMI > 1))));
+    const isHighRisk = !isHighSevere && !isHighMod && ((isInfant && zPL !== null && zPL > 1) || (zBMI !== null && m < 60 && zBMI > 1));
+
+    const shortWithExcess = zTE !== null && zTE <= -2 && (
+      (isInfant && zPL !== null && zPL > 1) || (zBMI !== null && zBMI > 1)
+    );
+
+    const anyAlert = isLowFlag || isSevereLow || isBorderLow || isHighSevere || isHighMod || isHighRisk || shortWithExcess;
+    const stepCls = (isSevereLow || isLowFlag || isHighSevere) ? 'bad' : (isBorderLow || isHighMod || isHighRisk || shortWithExcess) ? 'warn' : 'ok';
+
+    state.s1 = {
+      sex, dobStr, visitStr, weight, rawHeight, heightUsed, adjustNote, gaValid, age, isInfant, isUpTo18m, over19,
+      zPE, pctPE, clsPE, ovPE,
+      bmi, zBMI, pctBMI, clsBMI, ovBMI,
+      zPL, pctPL, clsPL, ovPL,
+      zTE, pctTE, primaryLabel, primaryZ,
+      isLowFlag, isSevereLow, isBorderLow, isHighSevere, isHighMod, isHighRisk, shortWithExcess, anyAlert
+    };
+
+    state.stepStatus[1] = stepCls;
+    setTag('tag1', stepCls, stepCls === 'bad' ? 'Alteración relevante' : stepCls === 'warn' ? 'Alerta / vigilancia' : 'Eutrófico');
+
+    const ageSub = age.corrected ? `Cronol.: ${age.chronoLabel} · EG ${fmt(gaValid, 1)} s` : `${fmt(age.effMonths, 1)} m (${fmt(age.effYears, 2)} a)${over19 ? ' · >19 a: ref. 19 a' : ''}`;
+    const cards = [
+      { k: age.corrected ? 'Edad Corregida' : 'Edad del Paciente', v: age.effLabel, s: ageSub, cls: '' },
+      { k: 'Peso/Edad (0–10 a)', v: zPE !== null ? `${pctPE.short} (${fmtSigned(zPE, 2)} DE)` : 'No aplica (>10 a)',
+        s: zPE !== null ? `Peso ${fmt(weight, 2)} kg${ovPE !== null ? ' · manual' : ''}` : 'Usar IMC/Edad', cls: clsPE.cls, badge: zPE !== null ? clsPE.label : '' }
+    ];
+
+    if (isInfant) {
+      cards.push({
+        k: 'Peso/Longitud (<24 m — Principal)',
+        v: zPL !== null ? `${pctPL.short} (${fmtSigned(zPL, 2)} DE)` : 'Falta talla',
+        s: zPL !== null ? `Long. ${fmt(heightUsed, 1)} cm ${adjustNote}${ovPL !== null ? ' · manual' : ''}`.trim() : 'Cargá longitud (45–110 cm)',
+        cls: clsPL.cls, badge: zPL !== null ? clsPL.label : ''
+      });
+      cards.push({
+        k: 'IMC/Edad (Complementario <24 m)',
+        v: bmi !== null ? `${fmt(bmi, 1)} kg/m²` : 'Falta talla',
+        s: zBMI !== null ? `${pctBMI.short} · Z ${fmtSigned(zBMI, 2)} DE${ovBMI !== null ? ' · manual' : ''}` : 'Priorizar Peso/Longitud',
+        cls: 'neutral', badge: zBMI !== null ? `Ref.: ${clsBMI.label}` : ''
+      });
+    } else {
+      cards.push({
+        k: 'IMC/Edad (Principal ≥2 a)',
+        v: bmi !== null ? `${fmt(bmi, 1)} kg/m²` : 'Falta talla',
+        s: zBMI !== null ? `${pctBMI.short} · Z ${fmtSigned(zBMI, 2)} DE${ovBMI !== null ? ' · manual' : ''}` : 'Cargá talla para calcular IMC',
+        cls: clsBMI.cls, badge: zBMI !== null ? clsBMI.label : ''
+      });
+    }
+
+    if (zTE !== null) {
+      cards.push({
+        k: 'Talla/Edad (Control cruzado)',
+        v: `${pctTE.short} (${fmtSigned(zTE, 2)} DE)`,
+        s: `${fmt(heightUsed, 1)} cm ${adjustNote}`.trim(),
+        cls: zTE <= -2 ? 'warn' : ''
+      });
+    }
+
+    const msgs = [];
+    if (isInfant) {
+      msgs.push(['info', `Paciente < 24 meses (${isUpTo18m ? 'rango 0–18 meses' : '18–24 meses'}): la evaluación principal se basa en <strong>Peso/Edad</strong> y <strong>Peso/Longitud</strong>. El IMC/Edad se muestra solo como dato complementario.`]);
+    }
+    if (shortWithExcess) {
+      msgs.push(['warn', `Talla baja (Z ${fmtSigned(zTE, 2)} DE) combinada con exceso de peso para la longitud/IMC. ${isInfant ? 'Primero descartar error de medición acostada (rodillas flexionadas restan cm e inflan P/L e IMC); si la medición es exacta, considerar causa endocrina o sindrómica.' : 'Descartar causa endocrina (hipotiroidismo, hipercortisolismo, déficit de GH).'}`]);
+    }
+    if (stepCls === 'ok') {
+      msgs.push(['ok', 'Indicadores ponderales dentro de rangos adecuados. Si no hay preocupación clínica ni cambios de carril, podés pasar directo al dictamen de control de rutina.']);
+    } else {
+      msgs.push([stepCls, 'Se detectó un valor fuera de rango o limítrofe. Se habilita el <strong>Paso 2 (control previo)</strong> para analizar velocidad ponderal y cambio de carril.']);
+    }
+
+    let quickBtns = '';
+    if (state.mode === 'guided' && !anyAlert) {
+      quickBtns = `
+        <div class="btn-row no-print">
+          <button type="button" id="btnDirectVerdict" class="btn-primary">Ver dictamen (control de rutina)</button>
+          <button type="button" id="btnForceStep2" class="secondary">Igual evaluar Paso 2 (control previo)</button>
+        </div>`;
+    }
+
+    $('step1Out').innerHTML = `
+      <div class="results-grid">${cards.map(c =>
+        `<div class="metric ${c.cls}"><div class="k">${esc(c.k)}</div><div class="v">${esc(c.v)}</div><div class="s">${esc(c.s)}</div>${c.badge ? `<div class="badge">${esc(c.badge)}</div>` : ''}</div>`
+      ).join('')}</div>
+      <div class="alerts">${msgs.map(([cls, t]) => `<div class="alert ${cls}">${t}</div>`).join('')}</div>
+      ${quickBtns}`;
+    $('step1Out').classList.remove('hidden');
+
+    if (advance && state.mode === 'guided') {
+      if (anyAlert) {
+        if (state.unlocked < 2) { state.unlocked = 2; state.stepStatus[2] = 'active'; }
+        syncVisibility();
+        scrollToEl('step2');
+      } else {
+        syncVisibility();
+        const bd = $('btnDirectVerdict'), bf = $('btnForceStep2');
+        if (bd) bd.addEventListener('click', () => {
+          state.unlocked = 5;
+          renderVerdict();
+          syncVisibility();
+          scrollToEl('step5');
+        });
+        if (bf) bf.addEventListener('click', () => {
+          state.unlocked = Math.max(state.unlocked, 2);
+          if (state.stepStatus[2] === 'locked') state.stepStatus[2] = 'active';
+          syncVisibility();
+          scrollToEl('step2');
+        });
+      }
+    } else {
+      syncVisibility();
+    }
+    return true;
+  }
+
+  // ---- PASO 2 ----
+  function evalStep2(skip = false, advance = true) {
+    if (!state.s1) { if (!evalStep1(false)) return false; }
+    const { sex, dobStr, visitStr, weight, gaValid, age, isInfant, zPE, zBMI } = state.s1;
+
+    if (skip) {
+      state.s2 = { skipped: true, intervalDays: null, gPerDay: null, kgPerYear: null, deltaZ: null, lowGain: false, laneDrop: false, rapidGain: false, weightLoss: false };
+      state.stepStatus[2] = 'ok';
+      setTag('tag2', '', 'Sin dato previo');
+      $('step2Out').innerHTML = '<div class="alert info">Sin control previo cargado. Continuá al Paso 3 para evaluar antecedentes y factores clínicos.</div>';
+      $('step2Out').classList.remove('hidden');
+    } else {
+      const prevStr = $('prevDate').value;
+      const prevW = num('prevWeight');
+      const prevPctIn = num('prevPct');
+      const pctType = $('prevPctType').value;
+
+      if (!prevStr) {
+        $('step2Out').innerHTML = '<div class="alert bad">Ingresá la fecha previa o elegí «Sin control previo».</div>';
+        $('step2Out').classList.remove('hidden');
+        state.s2 = null;
+        return false;
+      }
+      const intervalDays = (new Date(visitStr + 'T00:00:00') - new Date(prevStr + 'T00:00:00')) / 86400000;
+      if (intervalDays <= 0 || new Date(prevStr + 'T00:00:00') < new Date(dobStr + 'T00:00:00')) {
+        $('step2Out').innerHTML = '<div class="alert bad">La fecha previa debe estar entre el nacimiento y la fecha de consulta.</div>';
+        $('step2Out').classList.remove('hidden');
+        state.s2 = null;
+        return false;
+      }
+      if (prevW === null && prevPctIn === null) {
+        $('step2Out').innerHTML = '<div class="alert bad">Cargá peso previo (kg) o percentilo previo (0,1–99,9).</div>';
+        $('step2Out').classList.remove('hidden');
+        state.s2 = null;
+        return false;
+      }
+
+      const prevAge = calcAge(dobStr, prevStr, gaValid);
+      let gPerDay = null, gPerMonth = null, kgPerYear = null, weightLoss = false, lowGain = false;
+      if (prevW !== null) {
+        const diffKg = weight - prevW;
+        gPerDay = (diffKg * 1000) / intervalDays;
+        gPerMonth = gPerDay * 30.4375;
+        kgPerYear = (diffKg / intervalDays) * 365.25;
+        weightLoss = diffKg < -0.05;
+        if (isInfant && intervalDays >= 14) lowGain = isLowGainInfant(gPerDay, age.effMonths);
+      }
+
+      // ΔZ por peso previo exacto (P/E) o por percentilo manual
+      let deltaZ = null, deltaLabel = '';
+      if (prevPctIn !== null && prevPctIn > 0 && prevPctIn < 100) {
+        const zPrev = invNormalCDF(prevPctIn / 100);
+        const zCurrTarget = pctType === 'BMI' ? zBMI : zPE;
+        if (zPrev !== null && zCurrTarget !== null) {
+          deltaZ = zCurrTarget - zPrev;
+          deltaLabel = pctType === 'BMI' ? 'IMC/Edad' : 'Peso/Edad';
+        }
+      } else if (prevW !== null && prevAge && prevAge.effMonths <= 120 && zPE !== null) {
+        const lmsPrev = interpLMS(WA_LMS[sex], prevAge.effMonths);
+        const zPrev = lmsPrev ? zFromLMS(prevW, lmsPrev) : null;
+        if (zPrev !== null) {
+          deltaZ = zPE - zPrev;
+          deltaLabel = 'Peso/Edad';
+        }
+      }
+
+      const laneDrop = deltaZ !== null && deltaZ < -0.5 && intervalDays >= 28;
+      const rapidGain = deltaZ !== null && deltaZ > 0.67 && intervalDays >= 28;
+      const shortInt = intervalDays < 21;
+
+      state.s2 = {
+        skipped: false, intervalDays, prevW, gPerDay, gPerMonth, kgPerYear,
+        deltaZ, deltaLabel, weightLoss, lowGain, laneDrop, rapidGain, shortInt
+      };
+
+      const stCls = (weightLoss || laneDrop || lowGain) ? 'bad' : (rapidGain || shortInt) ? 'warn' : 'ok';
+      state.stepStatus[2] = stCls;
+      setTag('tag2', stCls, weightLoss ? 'Pérdida de peso' : laneDrop ? 'Caída de carril' : lowGain ? 'Ganancia lenta' : rapidGain ? 'Aumento rápido' : 'Estable');
+
+      const notes = [];
+      if (shortInt) notes.push(['warn', `Intervalo corto (${Math.round(intervalDays)} días): confirmar tendencia en controles sucesivos.`]);
+      if (weightLoss) notes.push(['bad', `Pérdida de peso de ${fmt(Math.abs(weight - prevW), 2)} kg en ${Math.round(intervalDays)} días.`]);
+      if (lowGain) notes.push(['bad', `Ganancia ponderal orientativamente baja en lactante (${fmt(gPerDay, 1)} g/día; referencia habitual ${expectedGainLabel(age.effMonths)}).`]);
+      if (laneDrop) notes.push(['bad', `Descenso de ${fmt(Math.abs(deltaZ), 2)} DE en ${deltaLabel} (posible pérdida real de carril).`]);
+      if (rapidGain) notes.push(['warn', `Aumento rápido de ${fmtSigned(deltaZ, 2)} DE en ${deltaLabel}: vigilar alimentación / rebote adiposo.`]);
+      if (!weightLoss && !lowGain && !laneDrop && !rapidGain && !shortInt) {
+        notes.push(['ok', 'Trayectoria ponderal sin caídas ni ascensos bruscos significativos.']);
+      }
+
+      $('step2Out').innerHTML = `
+        <div class="results-grid">
+          <div class="metric ${(weightLoss || lowGain) ? 'bad' : 'ok'}">
+            <div class="k">${isInfant ? 'Ganancia Ponderal' : 'Velocidad Ponderal'}</div>
+            <div class="v">${gPerDay !== null ? (isInfant ? `${fmt(gPerDay, 1)} g/día` : `${fmt(kgPerYear, 2)} kg/año`) : '—'}</div>
+            <div class="s">${gPerDay !== null ? `${fmt(gPerMonth, 0)} g/mes · ${Math.round(intervalDays)} d${isInfant ? ` (ref. ${expectedGainLabel(age.effMonths)})` : ''}` : 'Sin peso previo exacto'}</div>
+          </div>
+          <div class="metric ${laneDrop ? 'bad' : rapidGain ? 'warn' : 'ok'}">
+            <div class="k">Cambio de Carril (ΔZ)</div>
+            <div class="v">${deltaZ !== null ? `${fmtSigned(deltaZ, 2)} DE` : '—'}</div>
+            <div class="s">${deltaLabel || 'Requiere mismo indicador'} · ${Math.round(intervalDays)} d</div>
+          </div>
+        </div>
+        <div class="alerts">${notes.map(([c, t]) => `<div class="alert ${c}">${esc(t)}</div>`).join('')}</div>`;
+      $('step2Out').classList.remove('hidden');
+    }
+
+    if (advance && state.mode === 'guided') {
+      state.unlocked = Math.max(state.unlocked, 3);
+      if (state.stepStatus[3] === 'locked') state.stepStatus[3] = 'active';
+      syncVisibility();
+      scrollToEl('step3');
+    } else {
+      syncVisibility();
+    }
+    return true;
+  }
+
+  // ---- DICTAMEN FINAL (PASO 5) ----
+  function renderVerdict() {
+    if (!state.s1) { if (!evalStep1(false)) return; }
+    const s1 = state.s1;
+    const s2 = state.s2 || { skipped: true, weightLoss: false, lowGain: false, laneDrop: false, rapidGain: false, intervalDays: null, gPerDay: null, kgPerYear: null, deltaZ: null };
+    const lowH = getChecked('lowChecks');
+    const highH = getChecked('highChecks');
+    const exam = getChecked('examChecks');
+
+    const acuteSign = exam.includes('Deshidratación, edemas o compromiso del sensorio');
+    const defSign = exam.includes('Palidez, distensión abdominal o signos carenciales');
+    const acanthosis = exam.includes('Acantosis nigricans');
+    const highBP = exam.includes('Tensión arterial elevada para edad/sexo/talla');
+    const dysmorphic = exam.includes('Dismorfias o retraso del neurodesarrollo');
+    const cushingSign = exam.includes('Hepatomegalia o estigmas de hipercortisolismo');
+
+    const giRisk = lowH.includes('Vómitos, diarrea crónica o sospecha celíaca');
+    const infRisk = lowH.includes('Infecciones recurrentes o fiebre persistente');
+    const chronicRisk = lowH.includes('Enfermedad crónica o vulnerabilidad alimentaria');
+    const premRisk = lowH.includes('Prematurez o PEG/RCIU') || s1.age.corrected;
+    const metabolicAF = highH.includes('Antecedentes familiares DM2, obesidad, HTA o dislipemia');
+    const osaRisk = highH.includes('Ronquidos / sospecha de apneas del sueño');
+    const earlySevere = highH.includes('Obesidad precoz grave (<5 a) o uso de corticoides');
+
+    const needUrgent = s1.isSevereLow || acuteSign || (s1.isLowFlag && s2.weightLoss) ||
+      (s1.isHighSevere && (s1.shortWithExcess || cushingSign || earlySevere || s1.age.effYears < 5));
+    const needLowWorkup = s1.isLowFlag || s2.laneDrop || s2.lowGain || defSign || giRisk || infRisk || chronicRisk;
+    const needHighWorkup = (s1.isHighSevere && s1.age.effYears >= 5) ||
+      (s1.isHighMod && (s1.age.effYears >= 5 && (metabolicAF || acanthosis || highBP || osaRisk || cushingSign))) ||
+      s1.shortWithExcess;
+    const needCloseFollow = s1.isBorderLow || s1.isHighMod || s1.isHighRisk || s2.rapidGain || premRisk || dysmorphic || lowH.length > 0 || highH.length > 0;
+
+    let vCls = 'ok', kicker = 'Conducta orientativa', title = 'Control clínico-antropométrico de rutina';
+    let sub = 'Sin criterios de malnutrición por déficit ni exceso, ni banderas rojas. Mantener alimentación saludable y controles periódicos.';
+
+    if (needUrgent) {
+      vCls = 'bad';
+      kicker = 'Conducta orientativa — Prioridad alta';
+      title = (s1.isSevereLow || acuteSign)
+        ? 'Evaluación médica prioritaria / descarte de desnutrición grave o enfermedad aguda'
+        : 'Estudio etiológico y derivación especializada (Endocrinología / Nutrición)';
+      sub = 'Se identificaron signos de gravedad o riesgo metabólico/endocrino importante. No demorar valoración clínica presencial completa.';
+    } else if (needLowWorkup && needHighWorkup) {
+      vCls = 'bad';
+      kicker = 'Conducta orientativa — Hallazgos mixtos';
+      title = 'Evaluación etiológica inicial (revisar técnica de medición y estudios orientados)';
+      sub = 'Coexisten datos de alerta por déficit o desaceleración y por exceso de peso/riesgo metabólico. Revisar carga de datos y solicitar estudios según clínica.';
+    } else if (needLowWorkup) {
+      vCls = 'warn';
+      kicker = 'Conducta orientativa — Déficit / fallo de medro';
+      title = 'Estudios de 1.º nivel + refuerzo nutricional y control estrecho';
+      sub = s1.isInfant
+        ? 'En lactantes, priorizar evaluación de técnica de lactancia/alimentación complementaria, descartar causas orgánicas/infecciosas frecuentes y re-pesar en 2–4 semanas.'
+        : 'Evaluar causa nutricional, malabsortiva o sistémica con laboratorio inicial y seguimiento en 4–8 semanas.';
+    } else if (needHighWorkup) {
+      vCls = 'warn';
+      kicker = 'Conducta orientativa — Exceso de peso con riesgo';
+      title = 'Intervención intensiva de hábitos + tamizaje cardiometabólico / endocrino';
+      sub = 'Implementar plan familiar de alimentación y actividad física, controlar tensión arterial con manguito adecuado y solicitar estudios metabólicos según edad.';
+    } else if (needCloseFollow) {
+      vCls = 'warn';
+      kicker = 'Conducta orientativa — Vigilancia activa';
+      title = s1.isInfant
+        ? 'Control estrecho en 2–6 semanas y pautas de alimentación (sin laboratorio de rutina si examen normal)'
+        : 'Consejería de hábitos saludables y control antropométrico en 3–6 meses';
+      sub = s1.isInfant
+        ? 'En menores de 24 meses no se indican dietas restrictivas; corregir técnica de medición, evitar azúcares/ultraprocesados y vigilar la curva longitudinal.'
+        : 'Monitorizar evolución de IMC/Edad y talla en el próximo control.';
+    }
+
+    const reasons = [];
+    reasons.push(`Edad evaluada: <strong>${esc(s1.age.effLabel)}</strong>${s1.age.corrected ? ' (edad corregida por prematurez)' : ''}.`);
+    if (s1.zPE !== null) reasons.push(`Peso/Edad: <strong>${esc(s1.pctPE.short)}</strong> (Z ${fmtSigned(s1.zPE, 2)} DE) — ${esc(s1.clsPE.label)}.`);
+    if (s1.isInfant && s1.zPL !== null) reasons.push(`Peso/Longitud (indicador principal &lt; 24 m): <strong>${esc(s1.pctPL.short)}</strong> (Z ${fmtSigned(s1.zPL, 2)} DE) — ${esc(s1.clsPL.label)}.`);
+    if (s1.bmi !== null) reasons.push(`IMC/Edad ${s1.isInfant ? '(solo complementario en &lt; 24 m)' : '(indicador principal ≥ 2 a)'}: <strong>${fmt(s1.bmi, 1)} kg/m²</strong> (${esc(s1.pctBMI.short)}, Z ${fmtSigned(s1.zBMI, 2)} DE) — ${esc(s1.clsBMI.label)}.`);
+    if (s1.shortWithExcess) reasons.push('Talla baja asociada a exceso ponderal: verificar medición y considerar causa endocrina o sindrómica.');
+    if (!s2.skipped) {
+      const velTxt = s2.gPerDay !== null ? (s1.isInfant ? `${fmt(s2.gPerDay, 1)} g/día` : `${fmt(s2.kgPerYear, 2)} kg/año`) : '—';
+      reasons.push(`Evolución en ${Math.round(s2.intervalDays)} d: ganancia ${velTxt}${s2.deltaZ !== null ? `, ΔZ ${fmtSigned(s2.deltaZ, 2)} DE` : ''}.`);
+    }
+    if (exam.length) reasons.push(`Signos en examen físico: ${esc(exam.join('; '))}.`);
+
+    state.stepStatus[3] = (lowH.length || highH.length) ? 'warn' : 'ok';
+    state.stepStatus[4] = exam.length ? 'warn' : 'ok';
+    state.stepStatus[5] = vCls;
+    setTag('tag3', state.stepStatus[3], (lowH.length + highH.length) ? `${lowH.length + highH.length} factor(es)` : 'Sin factores');
+    setTag('tag4', state.stepStatus[4], exam.length ? `${exam.length} signo(s)` : 'Examen sin alarmas');
+    setTag('tag5', vCls, vCls === 'bad' ? 'Prioridad alta' : vCls === 'warn' ? 'Seguimiento / estudio' : 'Control de rutina');
+
+    $('verdictOut').innerHTML = `
+      <div class="verdict-box ${vCls}">
+        <div class="verdict-kicker">${esc(kicker)}</div>
+        <div class="verdict-title">${esc(title)}</div>
+        <p class="verdict-sub">${esc(sub)}</p>
+        <ul class="reasons-list">${reasons.map(r => `<li>${r}</li>`).join('')}</ul>
+      </div>`;
+
+    // Tabla resumen
+    const rows = [
+      ['Peso/Edad', s1.zPE !== null ? `${fmt(s1.weight, 2)} kg` : 'No aplica (>10 a)', s1.zPE !== null ? `${s1.pctPE.short} / ${fmtSigned(s1.zPE, 2)} DE` : '—', s1.clsPE]
+    ];
+    if (s1.isInfant) {
+      rows.push(['Peso/Longitud (Principal <24 m)', s1.zPL !== null ? `${fmt(s1.heightUsed, 1)} cm` : 'Falta talla', s1.zPL !== null ? `${s1.pctPL.short} / ${fmtSigned(s1.zPL, 2)} DE` : '—', s1.clsPL]);
+      rows.push(['IMC/Edad (Complementario)', s1.bmi !== null ? `${fmt(s1.bmi, 1)} kg/m²` : 'Falta talla', s1.zBMI !== null ? `${s1.pctBMI.short} / ${fmtSigned(s1.zBMI, 2)} DE` : '—', { cls: 'neutral', label: `Ref.: ${s1.clsBMI.label}` }]);
+    } else {
+      rows.push(['IMC/Edad (Principal ≥2 a)', s1.bmi !== null ? `${fmt(s1.bmi, 1)} kg/m²` : 'Falta talla', s1.zBMI !== null ? `${s1.pctBMI.short} / ${fmtSigned(s1.zBMI, 2)} DE` : '—', s1.clsBMI]);
+    }
+    if (s1.zTE !== null) {
+      rows.push(['Talla/Edad (Cruzado)', `${fmt(s1.heightUsed, 1)} cm`, `${s1.pctTE.short} / ${fmtSigned(s1.zTE, 2)} DE`, s1.zTE <= -2 ? { cls: 'warn', label: 'Talla baja (≤ −2 DE)' } : { cls: 'ok', label: 'En rango (> −2 DE)' }]);
+    }
+    $('summaryTableWrap').innerHTML = `
+      <table>
+        <thead><tr><th>Indicador</th><th>Valor</th><th>Percentilo / Z-score</th><th>Clasificación OMS aprox.</th></tr></thead>
+        <tbody>${rows.map(([k, v, p, c]) =>
+          `<tr><td><strong>${esc(k)}</strong></td><td>${esc(v)}</td><td>${esc(p)}</td><td><span class="chip ${c.cls}">${esc(c.label)}</span></td></tr>`
+        ).join('')}</tbody>
+      </table>`;
+
+    // Estudios sugeridos
+    const groups = [];
+    if (needLowWorkup || s1.isSevereLow || acuteSign) {
+      groups.push({
+        cls: (s1.isSevereLow || acuteSign) ? 'bad' : 'warn',
+        title: 'Evaluación por bajo peso / emaciación / fallo de medro',
+        items: [
+          'Hemograma completo + VHS/PCR + ferremia y ferritina.',
+          `Glucemia, ionograma, urea, creatinina, hepatograma, albúmina/proteínas totales, calcio y fósforo${s1.age.effYears < 5 ? ' + estado ácido-base (acidosis tubular renal)' : ''}.`,
+          'Orina completa' + (s1.age.effYears < 2 ? ' + urocultivo (considerar infección urinaria oculta en lactantes con desmedro).' : '.'),
+          'TSH y T4 libre.',
+          s1.isInfant
+            ? 'Cribado celíaco (si ya incorporó gluten): Ac anti-tTG IgA + IgA total; en < 2 años suele complementarse con Ac anti-DGP IgG.'
+            : 'Cribado celíaco: Ac anti-tTG IgA + IgA sérica total (si déficit de IgA: anti-tTG IgG / anti-DGP IgG).',
+          'Si diarrea crónica o riesgo epidemiológico: coproparasitológico seriado.'
+        ]
+      });
+    }
+    if (s1.isInfant && (s1.isHighMod || s1.isHighSevere)) {
+      groups.push({
+        cls: s1.isHighSevere ? 'bad' : 'warn',
+        title: 'Lactante (< 24 m) con Peso/Longitud elevado',
+        items: [
+          'Revisar técnica de medición (longitud bien estirada y balanza calibrada) antes de etiquetar exceso de peso.',
+          'No indicar dietas restrictivas; revisar dilución y volumen de fórmula, priorizar lactancia materna y evitar azúcares añadidos, jugos y ultraprocesados.',
+          s1.isHighSevere || s1.shortWithExcess
+            ? 'Por > +3 DE o talla baja asociada: descartar causa endocrina/sindrómica y considerar interconsulta con Pediatría especializada / Endocrinología.'
+            : 'Control ponderal y de longitud en 1–2 meses.'
+        ]
+      });
+    }
+    if (needHighWorkup && s1.age.effYears >= 5) {
+      groups.push({
+        cls: s1.isHighSevere ? 'bad' : 'warn',
+        title: 'Tamizaje cardiometabólico por exceso de peso (≥ 5 años)',
+        items: [
+          'Control de tensión arterial con manguito pediátrico adecuado (percentilar según edad, sexo y talla).',
+          'Laboratorio en ayunas (prioritario ≥ 8–10 años o antes si obesidad grave/factores de riesgo): glucemia en ayunas, perfil lipídico completo (CT, HDL, LDL, TG) y hepatograma (ALT/GPT para hígado graso metabólico).',
+          'HbA1c si factores de riesgo marcados para DM2 (acantosis nigricans, AF DM2).',
+          'TSH y T4 libre solo si hay desaceleración de talla o clínica sugestiva de hipotiroidismo.'
+        ]
+      });
+    }
+    if (s1.shortWithExcess || cushingSign) {
+      groups.push({
+        cls: 'bad',
+        title: 'Exceso ponderal con talla baja o signos endocrinos',
+        items: [
+          'TSH y T4 libre + interconsulta con Endocrinología Pediátrica (descartar hipotiroidismo, hipercortisolismo/Cushing o déficit de GH).'
+        ]
+      });
+    }
+    if (osaRisk) {
+      groups.push({
+        cls: 'warn',
+        title: 'Sospecha de apnea obstructiva del sueño',
+        items: ['Evaluación por ORL / Neumonología Infantil (considerar polisomnografía según clínica).']
+      });
+    }
+    if (dysmorphic) {
+      groups.push({
+        cls: 'warn',
+        title: 'Dismorfias o retraso del neurodesarrollo',
+        items: ['Interconsulta con Genética Clínica / Neurodesarrollo para evaluación dirigida.']
+      });
+    }
+
+    if (groups.length) {
+      $('studiesOut').innerHTML = groups.map(g =>
+        `<div class="study-group ${g.cls}"><h4>${esc(g.title)}</h4><ul>${g.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`
+      ).join('');
+    } else {
+      $('studiesOut').innerHTML = '<div class="alert ok"><strong>Sin estudios complementarios indicados en este momento.</strong> Mantener controles periódicos de peso y talla.</div>';
+    }
+  }
+
+  function calculateAll() {
+    if (!evalStep1(false)) { scrollToEl('step1'); return; }
+    if ($('prevDate').value && (num('prevWeight') !== null || num('prevPct') !== null)) evalStep2(false, false);
+    else evalStep2(true, false);
+    renderVerdict();
+    syncVisibility();
+    scrollToEl('step5');
+  }
+
+  // ---- EVENTOS ----
+  $('isPremature').addEventListener('change', () => {
+    $('gaWrap').classList.toggle('hidden', !$('isPremature').checked);
+  });
+  $('btnEval1').addEventListener('click', () => evalStep1(true));
+  $('btnEval2').addEventListener('click', () => evalStep2(false, true));
+  $('btnSkip2').addEventListener('click', () => evalStep2(true, true));
+  $('btnEval3').addEventListener('click', () => {
+    state.unlocked = Math.max(state.unlocked, 4);
+    if (state.stepStatus[4] === 'locked') state.stepStatus[4] = 'active';
+    const cnt = getChecked('lowChecks').length + getChecked('highChecks').length;
+    state.stepStatus[3] = cnt ? 'warn' : 'ok';
+    setTag('tag3', state.stepStatus[3], cnt ? `${cnt} factor(es)` : 'Sin factores');
+    syncVisibility();
+    scrollToEl('step4');
+  });
+  $('btnEval4').addEventListener('click', () => {
+    state.unlocked = 5;
+    renderVerdict();
+    syncVisibility();
+    scrollToEl('step5');
+  });
+  $('btnCalcAllTop').addEventListener('click', calculateAll);
+  $('btnToggleAll').addEventListener('click', () => {
+    state.mode = state.mode === 'guided' ? 'all' : 'guided';
+    syncVisibility();
+    if (state.mode === 'all' && $('dob').value && num('weight') !== null) calculateAll();
+  });
+  $('btnShowAllFromResult').addEventListener('click', () => {
+    state.mode = 'all';
+    syncVisibility();
+    scrollToEl('step1');
+  });
+  document.querySelectorAll('.step-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      if (pill.classList.contains('locked')) return;
+      scrollToEl(pill.dataset.target);
+    });
+  });
+  $('btnResetAll').addEventListener('click', () => {
+    document.querySelectorAll('input').forEach(el => {
+      if (el.type === 'checkbox') el.checked = false;
+      else if (el.id === 'visitDate') el.value = todayStr();
+      else el.value = '';
+    });
+    $('sex').value = 'M';
+    $('measureMode').value = 'auto';
+    $('prevPctType').value = 'PE';
+    $('gaWrap').classList.add('hidden');
+    $('step1Msg').innerHTML = '';
+    ['step1Out','step2Out'].forEach(id => { $(id).classList.add('hidden'); $(id).innerHTML = ''; });
+    $('verdictOut').innerHTML = '';
+    $('summaryTableWrap').innerHTML = '';
+    $('studiesOut').innerHTML = '';
+    state.mode = 'guided';
+    state.unlocked = 1;
+    state.s1 = null; state.s2 = null;
+    state.stepStatus = { 1: 'active', 2: 'locked', 3: 'locked', 4: 'locked', 5: 'locked' };
+    setTag('tag1', '', 'Inicio'); setTag('tag2', '', 'Desbloqueado');
+    setTag('tag3', '', 'Desbloqueado'); setTag('tag4', '', 'Desbloqueado'); setTag('tag5', '', 'Resultado');
+    syncVisibility();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  syncVisibility();
+})();
+</script>
+</body>
+</html>
